@@ -91,7 +91,7 @@ static Rectangle back_button(Rectangle panel) {
 /* ---- Main menu ---- */
 
 static Rectangle menu_button(int i) {
-  return (Rectangle){UI_WIDTH / 2.0f - 160.0f, 318.0f + (float)i * 64.0f,
+  return (Rectangle){UI_WIDTH_F / 2.0f - 160.0f, 318.0f + (float)i * 64.0f,
                      320.0f, 54.0f};
 }
 
@@ -133,7 +133,7 @@ static void update_menu(App *a) {
 }
 
 static void draw_title(App *a) {
-  float cx = UI_WIDTH / 2.0f;
+  float cx = UI_WIDTH_F / 2.0f;
   /* Bobs in whole pixels of the title font. */
   float bob = roundf(sinf(a->time * 1.6f) * 1.0f) * 6.0f;
 
@@ -176,22 +176,22 @@ static void draw_menu(App *a) {
 
   static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_CONFIRM};
   static const char *const LABELS[] = {"Choose", "Select"};
-  ui_hints(&a->assets, PROMPTS, LABELS, 2, UI_WIDTH / 2.0f, 648.0f, 36.0f,
+  ui_hints(&a->assets, PROMPTS, LABELS, 2, UI_WIDTH_F / 2.0f, 648.0f, 36.0f,
            UI_WHITE);
 
   if (a->scores.count > 0) {
     char best[64];
     snprintf(best, sizeof(best), "Best  %s  %d", a->scores.entries[0].name,
              a->scores.entries[0].score);
-    ui_text(best, 24, UI_HEIGHT - 48.0f, 20, UI_ACCENT);
+    ui_text(best, 24, UI_HEIGHT_F - 48.0f, 20, UI_ACCENT);
   }
-  ui_text_right("v1.0.0", UI_WIDTH - 24.0f, UI_HEIGHT - 48.0f, 20, UI_DIM);
+  ui_text_right("v1.0.0", UI_WIDTH_F - 24.0f, UI_HEIGHT_F - 48.0f, 20, UI_DIM);
 }
 
 /* ---- High scores ---- */
 
-static const Rectangle SCORES_PANEL = {UI_WIDTH / 2.0f - 300.0f, 40.0f, 600.0f,
-                                       640.0f};
+static const Rectangle SCORES_PANEL = {UI_WIDTH_F / 2.0f - 300.0f, 40.0f,
+                                       600.0f, 640.0f};
 
 static void update_scores(App *a) {
   if (input_pressed(ACTION_BACK) || input_pressed(ACTION_CONFIRM) ||
@@ -249,7 +249,7 @@ static void draw_scores(App *a) {
 
 /* ---- How to play ---- */
 
-static const Rectangle HELP_PANEL = {36.0f, 45.0f, UI_WIDTH - 72.0f, 645.0f};
+static const Rectangle HELP_PANEL = {36.0f, 45.0f, UI_WIDTH_F - 72.0f, 645.0f};
 
 static void update_help(App *a) {
   if (input_pressed(ACTION_BACK) || input_pressed(ACTION_CONFIRM) ||
@@ -370,7 +370,7 @@ static void draw_help(App *a) {
 
 /* ---- Settings ---- */
 
-static const Rectangle SETTINGS_PANEL = {UI_WIDTH / 2.0f - 320.0f, 60.0f,
+static const Rectangle SETTINGS_PANEL = {UI_WIDTH_F / 2.0f - 320.0f, 60.0f,
                                          640.0f, 600.0f};
 
 static Rectangle setting_row(int i) {
@@ -530,7 +530,7 @@ static void draw_settings(App *a) {
 
   static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_ADJUST, PROMPT_BACK};
   static const char *const HINTS[] = {"Choose", "Change", "Back"};
-  ui_hints(s, PROMPTS, HINTS, 3, UI_WIDTH / 2.0f, 672.0f, 36.0f, UI_WHITE);
+  ui_hints(s, PROMPTS, HINTS, 3, UI_WIDTH_F / 2.0f, 672.0f, 36.0f, UI_WHITE);
 }
 
 /* ---- Dispatch ---- */

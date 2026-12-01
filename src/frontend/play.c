@@ -290,7 +290,7 @@ static void over_choose(App *a, int item) {
 
 /* Layout of the buttons on the pause and game over panels. */
 static Rectangle overlay_button(int index, float top) {
-  return (Rectangle){UI_WIDTH / 2.0f - 150.0f, top + (float)index * 66.0f,
+  return (Rectangle){UI_WIDTH_F / 2.0f - 150.0f, top + (float)index * 66.0f,
                      300.0f, 56.0f};
 }
 
@@ -407,10 +407,10 @@ static void dim(float amount) {
 
 static void draw_pause(App *a) {
   dim(0.6f);
-  Rectangle panel = {UI_WIDTH / 2.0f - 210.0f, 170.0f, 420.0f, 380.0f};
+  Rectangle panel = {UI_WIDTH_F / 2.0f - 210.0f, 170.0f, 420.0f, 380.0f};
   ui_header_panel(&a->assets, panel, "PAUSED");
-  ui_text_centered("Take a breather, pilot.", UI_WIDTH / 2.0f, panel.y + 54.0f,
-                   20, UI_INK_DIM);
+  ui_text_centered("Take a breather, pilot.", UI_WIDTH_F / 2.0f,
+                   panel.y + 54.0f, 20, UI_INK_DIM);
 
   static const char *const ITEMS[PAUSE_COUNT] = {"Resume", "Restart",
                                                  "Settings", "Main menu"};
@@ -424,7 +424,7 @@ static void draw_pause(App *a) {
   static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_CONFIRM,
                                    PROMPT_BACK};
   static const char *const LABELS[] = {"Choose", "Select", "Resume"};
-  ui_hints(&a->assets, PROMPTS, LABELS, 3, UI_WIDTH / 2.0f, 600.0f, 36.0f,
+  ui_hints(&a->assets, PROMPTS, LABELS, 3, UI_WIDTH_F / 2.0f, 600.0f, 36.0f,
            UI_WHITE);
 }
 
@@ -463,20 +463,20 @@ static void draw_stats(App *a, Rectangle panel, float y) {
 static void draw_name_entry(App *a) {
   PlayState *ps = &a->play;
   dim(0.65f);
-  Rectangle panel = {UI_WIDTH / 2.0f - 280.0f, 110.0f, 560.0f, 456.0f};
+  Rectangle panel = {UI_WIDTH_F / 2.0f - 280.0f, 110.0f, 560.0f, 456.0f};
   ui_header_panel(&a->assets, panel, "NEW HIGH SCORE!");
 
   char text[64];
   snprintf(text, sizeof(text), "You placed #%d! Enter your initials.",
            ps->rank + 1);
-  ui_text_centered(text, UI_WIDTH / 2.0f, panel.y + 58.0f, 20, UI_INK_DIM);
+  ui_text_centered(text, UI_WIDTH_F / 2.0f, panel.y + 58.0f, 20, UI_INK_DIM);
   snprintf(text, sizeof(text), "%d", a->game.score);
-  ui_text_centered(text, UI_WIDTH / 2.0f, panel.y + 90.0f, 60, UI_ACCENT);
+  ui_text_centered(text, UI_WIDTH_F / 2.0f, panel.y + 90.0f, 60, UI_ACCENT);
 
   /* Three letter slots. */
   float slot = 84.0f;
   float gap = 21.0f;
-  float x0 = UI_WIDTH / 2.0f - (3.0f * slot + 2.0f * gap) / 2.0f;
+  float x0 = UI_WIDTH_F / 2.0f - (3.0f * slot + 2.0f * gap) / 2.0f;
   float y = panel.y + 180.0f;
   for (int i = 0; i < HIGHSCORE_NAME_LEN; i++) {
     Rectangle r = {x0 + (float)i * (slot + gap), y, slot, slot + 12.0f};
@@ -496,7 +496,7 @@ static void draw_name_entry(App *a) {
     }
   }
 
-  ui_text_centered("Type a letter, or use up and down", UI_WIDTH / 2.0f,
+  ui_text_centered("Type a letter, or use up and down", UI_WIDTH_F / 2.0f,
                    y + 132.0f, 20, UI_INK_DIM);
 
   ui_button(a, "Save", overlay_button(0, OVER_TOP),
@@ -505,26 +505,26 @@ static void draw_name_entry(App *a) {
   static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_ADJUST,
                                    PROMPT_CONFIRM};
   static const char *const LABELS[] = {"Letter", "Move", "Next / save"};
-  ui_hints(&a->assets, PROMPTS, LABELS, 3, UI_WIDTH / 2.0f, 640.0f, 36.0f,
+  ui_hints(&a->assets, PROMPTS, LABELS, 3, UI_WIDTH_F / 2.0f, 640.0f, 36.0f,
            UI_WHITE);
 }
 
 static void draw_game_over(App *a) {
   PlayState *ps = &a->play;
   dim(0.65f);
-  Rectangle panel = {UI_WIDTH / 2.0f - 260.0f, 70.0f, 520.0f, 590.0f};
+  Rectangle panel = {UI_WIDTH_F / 2.0f - 260.0f, 70.0f, 520.0f, 590.0f};
   ui_header_panel(&a->assets, panel, ps->invaded ? "INVADED!" : "GAME OVER");
 
   const char *line = ps->invaded ? "The formation landed. Earth has fallen."
                      : a->new_rank >= 0 ? "Your name is in the hall of fame."
                                         : "The hive was too strong this time.";
-  ui_text_centered(line, UI_WIDTH / 2.0f, panel.y + 60.0f, 20, UI_INK_DIM);
+  ui_text_centered(line, UI_WIDTH_F / 2.0f, panel.y + 60.0f, 20, UI_INK_DIM);
 
   if (a->new_rank >= 0) {
     char rank[48];
     snprintf(rank, sizeof(rank), "High score #%d", a->new_rank + 1);
     bool on = fmodf(a->time * 3.0f, 2.0f) < 1.0f;
-    ui_text_centered(rank, UI_WIDTH / 2.0f, panel.y + 96.0f, 30,
+    ui_text_centered(rank, UI_WIDTH_F / 2.0f, panel.y + 96.0f, 30,
                      on ? UI_ACCENT : UI_RED);
   }
 

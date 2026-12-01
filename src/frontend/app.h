@@ -23,6 +23,13 @@ enum {
   MESSAGE_MAX = 96,
 };
 
+/* The sizes as floats, for arithmetic with floats: newer compilers reject
+   mixing an enum constant and a float. */
+#define VIEW_WIDTH_F ((float)VIEW_WIDTH)
+#define VIEW_HEIGHT_F ((float)VIEW_HEIGHT)
+#define UI_WIDTH_F ((float)UI_WIDTH)
+#define UI_HEIGHT_F ((float)UI_HEIGHT)
+
 typedef enum {
   SCREEN_MENU,
   SCREEN_PLAY,

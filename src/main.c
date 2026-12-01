@@ -145,14 +145,14 @@ static void load_saved(App *a) {
 static void layout_canvas(App *a) {
   float w = (float)GetScreenWidth();
   float h = (float)GetScreenHeight();
-  float scale = fminf(w / VIEW_WIDTH, h / VIEW_HEIGHT);
+  float scale = fminf(w / VIEW_WIDTH_F, h / VIEW_HEIGHT_F);
   float whole = floorf(scale);
   if (whole >= 1.0f && whole / scale > 0.85f) {
     scale = whole;
   }
   a->scale = scale;
-  a->offset = (Vector2){floorf((w - VIEW_WIDTH * scale) / 2),
-                        floorf((h - VIEW_HEIGHT * scale) / 2)};
+  a->offset = (Vector2){floorf((w - VIEW_WIDTH_F * scale) / 2),
+                        floorf((h - VIEW_HEIGHT_F * scale) / 2)};
 }
 
 /* Faint dark lines between the canvas rows, like an arcade monitor, and a
@@ -162,10 +162,10 @@ static void draw_scanlines(const App *a) {
   for (int y = 0; y < VIEW_HEIGHT; y++) {
     DrawRectangle(
         (int)a->offset.x, (int)(a->offset.y + (float)(y + 1) * a->scale - line),
-        (int)(VIEW_WIDTH * a->scale), (int)line, (Color){0, 0, 0, 46});
+        (int)(VIEW_WIDTH_F * a->scale), (int)line, (Color){0, 0, 0, 46});
   }
-  int vw = (int)(VIEW_WIDTH * a->scale);
-  int vh = (int)(VIEW_HEIGHT * a->scale);
+  int vw = (int)(VIEW_WIDTH_F * a->scale);
+  int vh = (int)(VIEW_HEIGHT_F * a->scale);
   int edge = vw / 10;
   Color dark = {0, 0, 0, 90};
   Color clear = {0, 0, 0, 0};
@@ -182,9 +182,9 @@ static void draw_message(App *a) {
     return;
   }
   float w = ui_text_width(a->message, 20) + 60.0f;
-  Rectangle r = {floorf((UI_WIDTH - w) / 2), UI_HEIGHT - 120.0f, w, 57.0f};
+  Rectangle r = {floorf((UI_WIDTH_F - w) / 2), UI_HEIGHT_F - 120.0f, w, 57.0f};
   ui_frame(&a->assets, TEX_PANEL, r);
-  ui_text_centered(a->message, UI_WIDTH / 2.0f, r.y + 19.0f, 20, UI_INK);
+  ui_text_centered(a->message, UI_WIDTH_F / 2.0f, r.y + 19.0f, 20, UI_INK);
 }
 
 static void frame(App *a, bool capturing) {

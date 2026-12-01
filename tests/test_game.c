@@ -84,12 +84,12 @@ static void test_new_game(void) {
   for (int i = 0; i < BUNKER_COUNT; i++) {
     EXPECT(bunker_cells(&game.bunkers[i]) > BUNKER_WIDTH * BUNKER_HEIGHT / 2);
     EXPECT(game.bunkers[i].x >= 0.0f);
-    EXPECT(game.bunkers[i].x + BUNKER_WIDTH <= FIELD_WIDTH);
+    EXPECT(game.bunkers[i].x + (float)BUNKER_WIDTH <= (float)FIELD_WIDTH);
   }
   /* The formation is centred. */
   float left = game_alien_box(&game, 0, 0).x;
   Box last = game_alien_box(&game, 0, FORMATION_COLUMNS - 1);
-  EXPECT(fabsf(left - (FIELD_WIDTH - (last.x + last.w))) < 1.0f);
+  EXPECT(fabsf(left - ((float)FIELD_WIDTH - (last.x + last.w))) < 1.0f);
 }
 
 static void test_intro_then_playing(void) {
@@ -116,7 +116,7 @@ static void test_formation_marches_and_drops(void) {
   float left;
   Box b = game_alien_box(&game, 0, FORMATION_COLUMNS - 1);
   left = b.x + b.w;
-  EXPECT(left <= FIELD_WIDTH);
+  EXPECT(left <= (float)FIELD_WIDTH);
 }
 
 static void test_shooting_an_alien_scores(void) {
@@ -142,7 +142,7 @@ static void test_bullets_erode_bunkers(void) {
   Bunker *b = &game.bunkers[1];
   int before = bunker_cells(b);
   unsigned version = b->version;
-  game.player.x = b->x + BUNKER_WIDTH / 2.0f;
+  game.player.x = b->x + (float)BUNKER_WIDTH / 2.0f;
   GameInput fire = {0.0f, true};
   EXPECT(run_until(&game, fire, EVENT_BUNKER_HIT, 1.0f));
   EXPECT(bunker_cells(b) < before);
@@ -156,7 +156,7 @@ static void test_player_hit_and_game_over(void) {
   for (int life = START_LIVES; life > 0; life--) {
     game.player.invulnerable = 0.0f;
     Bullet *b = &game.alien_bullets[0];
-    *b = (Bullet){true, BULLET_PLASMA, game.player.x, PLAYER_Y + 8.0f,
+    *b = (Bullet){true, BULLET_PLASMA, game.player.x, (float)PLAYER_Y + 8.0f,
                   0.0f, 10.0f,         0.0f};
     game_update(&game, IDLE, DT);
     EXPECT(saw_event(&game, EVENT_PLAYER_HIT));
@@ -171,21 +171,22 @@ static void test_respawn_is_safe(void) {
   start_playing(&game, 6);
   game.player.invulnerable = 0.0f;
   game.player.x = 30.0f;
-  game.alien_bullets[0] =
-      (Bullet){true, BULLET_PLASMA, 30.0f, PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
+  game.alien_bullets[0] = (Bullet){
+      true, BULLET_PLASMA, 30.0f, (float)PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
   game_update(&game, IDLE, DT);
   run(&game, IDLE, 2.0f);
   EXPECT(game_player_flying(&game));
   EXPECT(game.player.invulnerable > 0.0f);
-  EXPECT_EQ(game.player.x, FIELD_WIDTH / 2.0f);
+  EXPECT_EQ(game.player.x, (float)FIELD_WIDTH / 2.0f);
 }
 
 static void test_shield_absorbs_a_hit(void) {
   start_playing(&game, 7);
   game.player.invulnerable = 0.0f;
   game_give_power(&game, POWER_SHIELD);
-  game.alien_bullets[0] = (Bullet){
-      true, BULLET_PLASMA, game.player.x, PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
+  game.alien_bullets[0] =
+      (Bullet){true, BULLET_PLASMA, game.player.x, (float)PLAYER_Y + 8.0f,
+               0.0f, 10.0f,         0.0f};
   game_update(&game, IDLE, DT);
   EXPECT(saw_event(&game, EVENT_SHIELD_HIT));
   EXPECT_EQ(game.player.lives, START_LIVES);
@@ -194,7 +195,7 @@ static void test_shield_absorbs_a_hit(void) {
 
 static void test_invasion_ends_the_game(void) {
   start_playing(&game, 8);
-  game.formation.y = PLAYER_Y - 4.0f * CELL_HEIGHT;
+  game.formation.y = (float)PLAYER_Y - 4.0f * (float)CELL_HEIGHT;
   EXPECT(run_until(&game, IDLE, EVENT_INVADED, 3.0f));
   run(&game, IDLE, 2.0f);
   EXPECT_EQ(game.phase, PHASE_GAME_OVER);
@@ -260,8 +261,8 @@ static void test_powerups(void) {
   start_playing(&game, 11);
   clear_bunkers(&game);
   game.formation.fire_timer = 1e6f;
-  game.powerups[0] =
-      (Powerup){true, POWER_SPREAD, game.player.x, PLAYER_Y + 8.0f, 0.0f};
+  game.powerups[0] = (Powerup){true, POWER_SPREAD, game.player.x,
+                               (float)PLAYER_Y + 8.0f, 0.0f};
   game_update(&game, IDLE, DT);
   EXPECT(saw_event(&game, EVENT_POWERUP_TAKEN));
   EXPECT(game.player.spread > 0.0f);
@@ -330,7 +331,7 @@ static void test_player_stays_on_field(void) {
   run(&game, (GameInput){-1.0f, false}, 5.0f);
   EXPECT(game.player.x >= 0.0f);
   run(&game, (GameInput){1.0f, false}, 5.0f);
-  EXPECT(game.player.x <= FIELD_WIDTH);
+  EXPECT(game.player.x <= (float)FIELD_WIDTH);
 }
 
 static void test_same_seed_same_game(void) {

@@ -103,8 +103,8 @@ static void draw_space(void) {
   DrawCircleGradient(1000, 520, 380.0f, (Color){20, 60, 120, 50},
                      (Color){20, 60, 120, 0});
   for (int i = 0; i < 220; i++) {
-    int x = (int)(hash(i) * WIDTH) & ~1;
-    int y = (int)(hash(i + 1000) * HEIGHT) & ~1;
+    int x = (int)(hash(i) * (float)WIDTH) & ~1;
+    int y = (int)(hash(i + 1000) * (float)HEIGHT) & ~1;
     unsigned char b = (unsigned char)(60.0f + 170.0f * hash(i + 2000));
     DrawRectangle(x, y, 2, 2,
                   (Color){b, b, (unsigned char)fminf(255, b * 1.15f), 255});
@@ -114,22 +114,22 @@ static void draw_space(void) {
 /* The title as on the main menu. */
 static void draw_title(void) {
   float cx = (float)TEXT_CX;
-  ui_text_centered("V O I D", cx, SAFE_TOP + 24.0f, 40, UI_CYAN);
+  ui_text_centered("V O I D", cx, (float)SAFE_TOP + 24.0f, 40, UI_CYAN);
 
   const char *word = "INVADERS";
   const float size = 60.0f;
   const float px = size / 10.0f;
   float w = ui_text_width(word, size);
   float x = floorf(cx - w / 2);
-  float y = SAFE_TOP + 78.0f;
+  float y = (float)SAFE_TOP + 78.0f;
   Font font = GetFontDefault();
   DrawTextEx(font, word, (Vector2){x + px, y + px}, size, px,
              (Color){0, 70, 46, 255});
   DrawTextEx(font, word, (Vector2){x, y}, size, px, (Color){0, 228, 54, 255});
 
-  ui_text_centered("An arcade shooter in C11", cx, SAFE_TOP + 176.0f, 20,
+  ui_text_centered("An arcade shooter in C11", cx, (float)SAFE_TOP + 176.0f, 20,
                    UI_DIM);
-  ui_text_centered("and raylib", cx, SAFE_TOP + 204.0f, 20, UI_DIM);
+  ui_text_centered("and raylib", cx, (float)SAFE_TOP + 204.0f, 20, UI_DIM);
 }
 
 /* The alien kinds and their points, like an arcade attract screen. */
@@ -142,7 +142,7 @@ static void draw_score_table(const Assets *assets) {
       {ALIEN_CRAB, "20 PTS"},
       {ALIEN_BRUTE, "10 PTS"},
   };
-  float top = SAFE_TOP + 262.0f;
+  float top = (float)SAFE_TOP + 262.0f;
   float left = (float)TEXT_CX - 112.0f;
   for (int i = 0; i < 3; i++) {
     float y = top + (float)i * 64.0f;

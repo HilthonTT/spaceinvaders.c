@@ -137,8 +137,8 @@ void render_background(float time) {
   for (int l = 0; l < 3; l++) {
     for (int i = 0; i < LAYERS[l].count; i++) {
       int n = l * 1000 + i;
-      float x = floorf(hash(n) * VIEW_WIDTH);
-      float y = fmodf(hash(n + 500) * VIEW_HEIGHT + time * LAYERS[l].speed,
+      float x = floorf(hash(n) * VIEW_WIDTH_F);
+      float y = fmodf(hash(n + 500) * VIEW_HEIGHT_F + time * LAYERS[l].speed,
                       (float)VIEW_HEIGHT);
       float twinkle = 0.65f + 0.35f * sinf(time * (1.0f + hash(n + 7) * 3.0f) +
                                            hash(n + 9) * 6.28f);
@@ -346,8 +346,8 @@ static void draw_warning(const Assets *assets, const Game *g) {
   /* Hazard stripes sliding across the screen. */
   float y = 92.0f;
   DrawRectangle(0, (int)y - 4, VIEW_WIDTH, 24, (Color){255, 0, 77, 60});
-  sprite(assets, TEX_INVADERS, WARNING_RECT, VIEW_WIDTH / 2.0f - 64.0f, y, 2.0f,
-         WHITE);
+  sprite(assets, TEX_INVADERS, WARNING_RECT, VIEW_WIDTH_F / 2.0f - 64.0f, y,
+         2.0f, WHITE);
 }
 
 void render_world(const Assets *assets, const Game *g, const Fx *fx, float time,
@@ -380,7 +380,7 @@ static void draw_power_timers(const App *app, const Game *g) {
       {POWER_SHIELD, g->player.shield, UI_BAR_BLUE},
   };
   /* In the strip under the ground line, canvas pixels 232 to 239. */
-  float x = UI_WIDTH - 12.0f;
+  float x = UI_WIDTH_F - 12.0f;
   for (int i = 2; i >= 0; i--) {
     if (timers[i].left <= 0.0f) {
       continue;
@@ -388,11 +388,11 @@ static void draw_power_timers(const App *app, const Game *g) {
     float bar_w = 96.0f;
     x -= bar_w;
     float fraction = timers[i].left / game_power_duration(timers[i].kind);
-    ui_bar((Rectangle){x, UI_HEIGHT - 21.0f, bar_w, 15.0f}, fraction,
+    ui_bar((Rectangle){x, UI_HEIGHT_F - 21.0f, bar_w, 15.0f}, fraction,
            timers[i].bar);
     x -= 27.0f;
     ui_sprite(assets, TEX_INVADERS, render_power_frame(timers[i].kind), x,
-              UI_HEIGHT - 24.0f, 3.0f, WHITE);
+              UI_HEIGHT_F - 24.0f, 3.0f, WHITE);
     x -= 15.0f;
   }
 }
@@ -403,9 +403,9 @@ static void draw_boss_bar(const Game *g) {
     return;
   }
   float w = 528.0f;
-  float x = (UI_WIDTH - w) / 2;
+  float x = (UI_WIDTH_F - w) / 2;
   float y = 63.0f;
-  ui_text_centered("HIVE QUEEN", UI_WIDTH / 2.0f, y, 20, UI_RED);
+  ui_text_centered("HIVE QUEEN", UI_WIDTH_F / 2.0f, y, 20, UI_RED);
   float fraction = (float)b->hp / (float)b->hp_max;
   ui_bar((Rectangle){x, y + 27.0f, w, 21.0f}, fraction,
          fraction < 0.33f ? UI_BAR_RED : UI_BAR_YELLOW);
@@ -430,9 +430,9 @@ static void banner(const char *title, const char *subtitle, float t,
                          (Color){8, 8, 26, 0}, (Color){8, 8, 26, band});
   DrawRectangleGradientH(UI_WIDTH / 2, (int)y - 16, UI_WIDTH / 2, 112,
                          (Color){8, 8, 26, band}, (Color){8, 8, 26, 0});
-  ui_text_centered(title, UI_WIDTH / 2.0f, y, 60, c);
+  ui_text_centered(title, UI_WIDTH_F / 2.0f, y, 60, c);
   if (subtitle != NULL) {
-    ui_text_centered(subtitle, UI_WIDTH / 2.0f, y + 66.0f, 20, sub);
+    ui_text_centered(subtitle, UI_WIDTH_F / 2.0f, y + 66.0f, 20, sub);
   }
 }
 
@@ -459,13 +459,13 @@ void render_hud(const App *app, const Game *g) {
   if (g->score > best) {
     best = g->score;
   }
-  ui_text_centered("HIGH SCORE", UI_WIDTH / 2.0f, 9, 20, UI_DIM);
+  ui_text_centered("HIGH SCORE", UI_WIDTH_F / 2.0f, 9, 20, UI_DIM);
   snprintf(text, sizeof(text), "%06d", best);
-  ui_text_centered(text, UI_WIDTH / 2.0f, 30, 30, UI_ACCENT);
+  ui_text_centered(text, UI_WIDTH_F / 2.0f, 30, 30, UI_ACCENT);
 
-  ui_text_right("WAVE", UI_WIDTH - 24.0f, 9, 20, UI_DIM);
+  ui_text_right("WAVE", UI_WIDTH_F - 24.0f, 9, 20, UI_DIM);
   snprintf(text, sizeof(text), "%d", g->wave);
-  ui_text_right(text, UI_WIDTH - 24.0f, 30, 30, UI_WHITE);
+  ui_text_right(text, UI_WIDTH_F - 24.0f, 30, 30, UI_WHITE);
 
   draw_boss_bar(g);
   draw_power_timers(app, g);
@@ -479,7 +479,7 @@ void render_hud(const App *app, const Game *g) {
     if (g->wave == 1) {
       static const Prompt PROMPTS[] = {PROMPT_MOVE, PROMPT_FIRE, PROMPT_PAUSE};
       static const char *const LABELS[] = {"Move", "Fire", "Pause"};
-      ui_hints(assets, PROMPTS, LABELS, 3, UI_WIDTH / 2.0f, 582.0f, 34.0f,
+      ui_hints(assets, PROMPTS, LABELS, 3, UI_WIDTH_F / 2.0f, 582.0f, 34.0f,
                UI_WHITE);
     }
     break;

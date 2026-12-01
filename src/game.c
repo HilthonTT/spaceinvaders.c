@@ -196,7 +196,7 @@ float game_formation_bottom(const Game *g) {
 /* ---- Bunkers ---- */
 
 static void build_bunkers(Game *g) {
-  float gap = (float)FIELD_WIDTH / BUNKER_COUNT;
+  float gap = (float)FIELD_WIDTH / (float)BUNKER_COUNT;
   for (int i = 0; i < BUNKER_COUNT; i++) {
     Bunker *b = &g->bunkers[i];
     b->x = floorf(gap * ((float)i + 0.5f) - (float)BUNKER_WIDTH / 2);
