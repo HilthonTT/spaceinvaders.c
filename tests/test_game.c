@@ -1,0 +1,351 @@
+#include "game.h"
+#include "test.h"
+
+#include <math.h>
+#include <string.h>
+
+static const float DT = 1.0f / 60.0f;
+static const GameInput IDLE = {0.0f, false};
+
+static Game game;
+
+static int frames(float seconds) {
+  return (int)ceilf(seconds / DT);
+}
+
+static void run(Game *g, GameInput in, float seconds) {
+  for (int i = 0; i < frames(seconds); i++) {
+    game_update(g, in, DT);
+  }
+}
+
+static bool saw_event(const Game *g, GameEventType type) {
+  for (int i = 0; i < g->event_count; i++) {
+    if (g->events[i].type == type) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* Runs until an event happens, for at most seconds. */
+static bool run_until(Game *g, GameInput in, GameEventType type,
+                      float seconds) {
+  for (int i = 0; i < frames(seconds); i++) {
+    game_update(g, in, DT);
+    if (saw_event(g, type)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static int count_aliens(const Game *g, AlienState state) {
+  int n = 0;
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      n += g->aliens[r][c].state == state ? 1 : 0;
+    }
+  }
+  return n;
+}
+
+static int bunker_cells(const Bunker *b) {
+  int n = 0;
+  for (int y = 0; y < BUNKER_HEIGHT; y++) {
+    for (int x = 0; x < BUNKER_WIDTH; x++) {
+      n += b->cells[y][x];
+    }
+  }
+  return n;
+}
+
+static void clear_bunkers(Game *g) {
+  for (int i = 0; i < BUNKER_COUNT; i++) {
+    memset(g->bunkers[i].cells, 0, sizeof(g->bunkers[i].cells));
+  }
+}
+
+/* A game past the intro with the player safe from alien fire. */
+static void start_playing(Game *g, uint32_t seed) {
+  game_init(g, seed, 1);
+  run(g, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  g->player.invulnerable = 1e6f;
+}
+
+static void test_new_game(void) {
+  game_init(&game, 1, 1);
+  EXPECT_EQ(game.wave, 1);
+  EXPECT_EQ(game.phase, PHASE_WAVE_INTRO);
+  EXPECT_EQ(game.player.lives, START_LIVES);
+  EXPECT_EQ(game.score, 0);
+  EXPECT_EQ(game.formation.total, FORMATION_ROWS * FORMATION_COLUMNS);
+  EXPECT_EQ(count_aliens(&game, ALIEN_SPAWNING), game.formation.total);
+  for (int i = 0; i < BUNKER_COUNT; i++) {
+    EXPECT(bunker_cells(&game.bunkers[i]) > BUNKER_WIDTH * BUNKER_HEIGHT / 2);
+    EXPECT(game.bunkers[i].x >= 0.0f);
+    EXPECT(game.bunkers[i].x + BUNKER_WIDTH <= FIELD_WIDTH);
+  }
+  /* The formation is centred. */
+  float left = game_alien_box(&game, 0, 0).x;
+  Box last = game_alien_box(&game, 0, FORMATION_COLUMNS - 1);
+  EXPECT(fabsf(left - (FIELD_WIDTH - (last.x + last.w))) < 1.0f);
+}
+
+static void test_intro_then_playing(void) {
+  game_init(&game, 1, 1);
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  EXPECT_EQ(game.phase, PHASE_PLAYING);
+  EXPECT_EQ(count_aliens(&game, ALIEN_ALIVE), game.formation.total);
+}
+
+static void test_formation_marches_and_drops(void) {
+  start_playing(&game, 2);
+  float x0 = game.formation.x;
+  float y0 = game.formation.y;
+  EXPECT(run_until(&game, IDLE, EVENT_MARCH_STEP, 2.0f));
+  EXPECT(game.formation.x > x0);
+  EXPECT_EQ(game.formation.y, y0);
+
+  /* Marching right eventually hits the edge, drops and turns. */
+  for (int i = 0; i < 400 && game.formation.dir > 0; i++) {
+    run_until(&game, IDLE, EVENT_MARCH_STEP, 2.0f);
+  }
+  EXPECT_EQ(game.formation.dir, -1);
+  EXPECT(game.formation.y > y0);
+  float left;
+  Box b = game_alien_box(&game, 0, FORMATION_COLUMNS - 1);
+  left = b.x + b.w;
+  EXPECT(left <= FIELD_WIDTH);
+}
+
+static void test_shooting_an_alien_scores(void) {
+  start_playing(&game, 3);
+  clear_bunkers(&game);
+  game.formation.fire_timer = 1e6f;
+  game.player.x = game_cell_x(&game, 5);
+  GameInput fire = {0.0f, true};
+  EXPECT(run_until(&game, fire, EVENT_ALIEN_KILLED, 2.0f));
+  /* The bottom row of the classic layout is brutes. */
+  EXPECT_EQ(game.score, game_alien_points(ALIEN_BRUTE));
+  EXPECT_EQ(game.formation.alive, game.formation.total - 1);
+  EXPECT_EQ(game.hits, 1);
+  EXPECT(game.shots >= 1);
+  EXPECT_EQ(game.aliens[FORMATION_ROWS - 1][5].state, ALIEN_DYING);
+  run(&game, IDLE, 0.5f);
+  EXPECT_EQ(game.aliens[FORMATION_ROWS - 1][5].state, ALIEN_EMPTY);
+}
+
+static void test_bullets_erode_bunkers(void) {
+  start_playing(&game, 4);
+  game.formation.fire_timer = 1e6f;
+  Bunker *b = &game.bunkers[1];
+  int before = bunker_cells(b);
+  unsigned version = b->version;
+  game.player.x = b->x + BUNKER_WIDTH / 2.0f;
+  GameInput fire = {0.0f, true};
+  EXPECT(run_until(&game, fire, EVENT_BUNKER_HIT, 1.0f));
+  EXPECT(bunker_cells(b) < before);
+  EXPECT(b->version != version);
+  EXPECT_EQ(game.score, 0);
+}
+
+static void test_player_hit_and_game_over(void) {
+  start_playing(&game, 5);
+  game.player.invulnerable = 0.0f;
+  for (int life = START_LIVES; life > 0; life--) {
+    game.player.invulnerable = 0.0f;
+    Bullet *b = &game.alien_bullets[0];
+    *b = (Bullet){true, BULLET_PLASMA, game.player.x, PLAYER_Y + 8.0f,
+                  0.0f, 10.0f,         0.0f};
+    game_update(&game, IDLE, DT);
+    EXPECT(saw_event(&game, EVENT_PLAYER_HIT));
+    EXPECT_EQ(game.player.lives, life - 1);
+    EXPECT(!game_player_flying(&game));
+    run(&game, IDLE, 2.0f);
+  }
+  EXPECT_EQ(game.phase, PHASE_GAME_OVER);
+}
+
+static void test_respawn_is_safe(void) {
+  start_playing(&game, 6);
+  game.player.invulnerable = 0.0f;
+  game.player.x = 30.0f;
+  game.alien_bullets[0] =
+      (Bullet){true, BULLET_PLASMA, 30.0f, PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
+  game_update(&game, IDLE, DT);
+  run(&game, IDLE, 2.0f);
+  EXPECT(game_player_flying(&game));
+  EXPECT(game.player.invulnerable > 0.0f);
+  EXPECT_EQ(game.player.x, FIELD_WIDTH / 2.0f);
+}
+
+static void test_shield_absorbs_a_hit(void) {
+  start_playing(&game, 7);
+  game.player.invulnerable = 0.0f;
+  game_give_power(&game, POWER_SHIELD);
+  game.alien_bullets[0] = (Bullet){
+      true, BULLET_PLASMA, game.player.x, PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_SHIELD_HIT));
+  EXPECT_EQ(game.player.lives, START_LIVES);
+  EXPECT_EQ(game.player.shield, 0.0f);
+}
+
+static void test_invasion_ends_the_game(void) {
+  start_playing(&game, 8);
+  game.formation.y = PLAYER_Y - 4.0f * CELL_HEIGHT;
+  EXPECT(run_until(&game, IDLE, EVENT_INVADED, 3.0f));
+  run(&game, IDLE, 2.0f);
+  EXPECT_EQ(game.phase, PHASE_GAME_OVER);
+}
+
+static void test_wave_clear_and_next_wave(void) {
+  start_playing(&game, 9);
+  game_kill_all_aliens(&game);
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_CLEAR, 2.0f));
+  EXPECT_EQ(game.phase, PHASE_WAVE_CLEAR);
+  int score = game.score;
+  EXPECT(score > 0);
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_START, 3.0f));
+  EXPECT_EQ(game.wave, 2);
+  EXPECT_EQ(game.phase, PHASE_WAVE_INTRO);
+  EXPECT(game.formation.y > waves_get(1).start_y);
+}
+
+static void test_boss_fight(void) {
+  game_init(&game, 10, BOSS_EVERY);
+  EXPECT_EQ(game.phase, PHASE_BOSS_WARNING);
+  EXPECT(saw_event(&game, EVENT_BOSS_WARNING));
+  run(&game, IDLE, game_phase_length(PHASE_BOSS_WARNING) + 0.1f);
+  EXPECT(game.boss.active);
+  EXPECT_EQ(game.boss.hp, waves_get(BOSS_EVERY).boss_hp);
+
+  /* The boss weaves smoothly, even as it gets hurt. */
+  game.player.invulnerable = 1e6f;
+  float x_before = game.boss.x;
+  game.boss.hp -= 10;
+  game_update(&game, IDLE, DT);
+  EXPECT(fabsf(game.boss.x - x_before) < 2.0f);
+  game.boss.hp += 10;
+
+  /* Shoot it down from wherever it is. */
+  game.player.invulnerable = 1e6f;
+  clear_bunkers(&game);
+  bool killed = false;
+  for (int i = 0; i < 60 * 120 && !killed; i++) {
+    game.player.x = game.boss.x;
+    game.player.invulnerable = 1e6f;
+    game_update(&game, (GameInput){0.0f, true}, DT);
+    killed = saw_event(&game, EVENT_BOSS_KILLED);
+  }
+  EXPECT(killed);
+  /* Out of the way of the extra life it drops. */
+  game.player.x = 20.0f;
+  EXPECT_EQ(game.bosses_beaten, 1);
+  EXPECT(game.score >= 1000 + BOSS_HIT_POINTS * waves_get(BOSS_EVERY).boss_hp);
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_CLEAR, 3.0f));
+
+  /* Its extra life is still falling into the next wave. */
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_START, 3.0f));
+  bool life = false;
+  for (int i = 0; i < POWERUPS_MAX; i++) {
+    life = life ||
+           (game.powerups[i].active && game.powerups[i].kind == POWER_LIFE);
+  }
+  EXPECT(life);
+}
+
+static void test_powerups(void) {
+  start_playing(&game, 11);
+  clear_bunkers(&game);
+  game.formation.fire_timer = 1e6f;
+  game.powerups[0] =
+      (Powerup){true, POWER_SPREAD, game.player.x, PLAYER_Y + 8.0f, 0.0f};
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_POWERUP_TAKEN));
+  EXPECT(game.player.spread > 0.0f);
+
+  game_update(&game, (GameInput){0.0f, true}, DT);
+  int active = 0;
+  for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
+    active += game.player_bullets[i].active ? 1 : 0;
+  }
+  EXPECT_EQ(active, 3);
+
+  run(&game, IDLE, game_power_duration(POWER_SPREAD) + 0.1f);
+  EXPECT_EQ(game.player.spread, 0.0f);
+
+  int lives = game.player.lives;
+  game_give_power(&game, POWER_LIFE);
+  EXPECT_EQ(game.player.lives, lives + 1);
+}
+
+static void test_extra_life_from_score(void) {
+  start_playing(&game, 12);
+  game.score = EXTRA_LIFE_EVERY - 10;
+  game.formation.fire_timer = 1e6f;
+  clear_bunkers(&game);
+  game.player.x = game_cell_x(&game, 0);
+  EXPECT(run_until(&game, (GameInput){0.0f, true}, EVENT_ALIEN_KILLED, 2.0f));
+  EXPECT_EQ(game.player.lives, START_LIVES + 1);
+  EXPECT_EQ(game.next_life_score, 2 * EXTRA_LIFE_EVERY);
+}
+
+static void test_bullets_clash(void) {
+  start_playing(&game, 13);
+  clear_bunkers(&game);
+  game.formation.fire_timer = 1e6f;
+  game.player_bullets[0] =
+      (Bullet){true, BULLET_PLAYER, 100.0f, 150.0f, 0.0f, -300.0f, 0.0f};
+  game.alien_bullets[0] =
+      (Bullet){true, BULLET_PLASMA, 100.0f, 140.0f, 0.0f, 100.0f, 0.0f};
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_BULLETS_CLASH));
+  EXPECT(!game.player_bullets[0].active);
+  EXPECT(!game.alien_bullets[0].active);
+}
+
+static void test_player_stays_on_field(void) {
+  start_playing(&game, 14);
+  run(&game, (GameInput){-1.0f, false}, 5.0f);
+  EXPECT(game.player.x >= 0.0f);
+  run(&game, (GameInput){1.0f, false}, 5.0f);
+  EXPECT(game.player.x <= FIELD_WIDTH);
+}
+
+static void test_same_seed_same_game(void) {
+  static Game a;
+  static Game b;
+  game_init(&a, 77, 1);
+  game_init(&b, 77, 1);
+  for (int i = 0; i < 60 * 30; i++) {
+    GameInput in = {sinf((float)i * 0.05f), i % 20 < 10};
+    game_update(&a, in, DT);
+    game_update(&b, in, DT);
+  }
+  EXPECT_EQ(a.score, b.score);
+  EXPECT_EQ(a.player.lives, b.player.lives);
+  EXPECT_EQ(a.formation.alive, b.formation.alive);
+  EXPECT(a.shots > 0);
+}
+
+int main(void) {
+  RUN_TEST(test_new_game);
+  RUN_TEST(test_intro_then_playing);
+  RUN_TEST(test_formation_marches_and_drops);
+  RUN_TEST(test_shooting_an_alien_scores);
+  RUN_TEST(test_bullets_erode_bunkers);
+  RUN_TEST(test_player_hit_and_game_over);
+  RUN_TEST(test_respawn_is_safe);
+  RUN_TEST(test_shield_absorbs_a_hit);
+  RUN_TEST(test_invasion_ends_the_game);
+  RUN_TEST(test_wave_clear_and_next_wave);
+  RUN_TEST(test_boss_fight);
+  RUN_TEST(test_powerups);
+  RUN_TEST(test_extra_life_from_score);
+  RUN_TEST(test_bullets_clash);
+  RUN_TEST(test_player_stays_on_field);
+  RUN_TEST(test_same_seed_same_game);
+  return TEST_REPORT();
+}
