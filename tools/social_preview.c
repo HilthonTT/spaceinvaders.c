@@ -1,6 +1,7 @@
 /* Renders the GitHub social preview (1280x640): the title and the alien
    score table on the left, and a real moment of play on the right, drawn
-   by the game's own renderer and HUD at twice its pixel size.
+   by the game's own renderer and HUD at twice its pixel size, then
+   resampled down so it fits GitHub's cropped card.
 
      make social-preview
 
@@ -17,21 +18,25 @@
 #include <raylib.h>
 #include <stdio.h>
 
-enum {
-  WIDTH = 1280,
-  HEIGHT = 640,
-  /* The playfield at twice its size, on the right. */
-  FIELD_SCALE = 2,
-  FIELD_X = WIDTH - VIEW_WIDTH * FIELD_SCALE - 56,
-  FIELD_Y = (HEIGHT - VIEW_HEIGHT * FIELD_SCALE) / 2,
-  /* The title column, left of the playfield. */
-  TEXT_CX = FIELD_X / 2 + 8,
-};
-
 /* GitHub shows the preview in wider boxes than 2:1 (about 2.6:1 on
    repository cards), cropping the top and bottom, so everything that
    matters stays at least this far from either edge. */
 enum { SAFE_TOP = 80 };
+
+enum {
+  WIDTH = 1280,
+  HEIGHT = 640,
+  /* The playfield is drawn at twice its size, where the HUD is crisp... */
+  FIELD_SCALE = 2,
+  /* ...and shown at 7/8 of that, so it and its 15px frame fit between the
+     safe margins: 420 + 30 = 450 of the 480 visible pixels. */
+  FIELD_W = VIEW_WIDTH * FIELD_SCALE * 7 / 8,
+  FIELD_H = VIEW_HEIGHT * FIELD_SCALE * 7 / 8,
+  FIELD_X = WIDTH - FIELD_W - 64,
+  FIELD_Y = (HEIGHT - FIELD_H) / 2,
+  /* The title column, left of the playfield. */
+  TEXT_CX = FIELD_X / 2 + 8,
+};
 
 static const float DT = 1.0f / 60.0f;
 
@@ -180,25 +185,37 @@ int main(int argc, char **argv) {
   render_world(&app.assets, &app.game, &app.fx, time, true);
   EndTextureMode();
 
+  /* The playfield and its HUD at twice the game's pixel size, as in the
+     game, then resampled down to the size shown. */
+  RenderTexture2D big =
+      LoadRenderTexture(VIEW_WIDTH * FIELD_SCALE, VIEW_HEIGHT * FIELD_SCALE);
+  BeginTextureMode(big);
+  DrawTexturePro(
+      canvas.texture, (Rectangle){0, 0, VIEW_WIDTH, -(float)VIEW_HEIGHT},
+      (Rectangle){0, 0, VIEW_WIDTH * FIELD_SCALE, VIEW_HEIGHT * FIELD_SCALE},
+      (Vector2){0, 0}, 0, WHITE);
+  app.scale = FIELD_SCALE;
+  app.offset = (Vector2){0, 0};
+  ui_begin(&app);
+  render_hud(&app, &app.game);
+  ui_end();
+  EndTextureMode();
+
+  Image shot = LoadImageFromTexture(big.texture);
+  ImageFlipVertical(&shot);
+  ImageResize(&shot, FIELD_W, FIELD_H);
+  Texture2D field_tex = LoadTextureFromImage(shot);
+  UnloadImage(shot);
+
   RenderTexture2D out = LoadRenderTexture(WIDTH, HEIGHT);
   BeginTextureMode(out);
   draw_space();
 
-  /* A UI pack panel around the playfield, with a hard shadow. */
-  Rectangle field = {FIELD_X, FIELD_Y, VIEW_WIDTH * FIELD_SCALE,
-                     VIEW_HEIGHT * FIELD_SCALE};
+  /* A UI pack panel around the playfield. */
+  Rectangle field = {FIELD_X, FIELD_Y, FIELD_W, FIELD_H};
   ui_panel(&app.assets, (Rectangle){field.x - 15.0f, field.y - 15.0f,
                                     field.width + 30.0f, field.height + 30.0f});
-  DrawTexturePro(canvas.texture,
-                 (Rectangle){0, 0, VIEW_WIDTH, -(float)VIEW_HEIGHT}, field,
-                 (Vector2){0, 0}, 0, WHITE);
-
-  /* The HUD over the playfield, as in the game. */
-  app.scale = FIELD_SCALE;
-  app.offset = (Vector2){field.x, field.y};
-  ui_begin(&app);
-  render_hud(&app, &app.game);
-  ui_end();
+  DrawTexture(field_tex, FIELD_X, FIELD_Y, WHITE);
 
   draw_title();
   draw_score_table(&app.assets);
@@ -213,6 +230,8 @@ int main(int argc, char **argv) {
 
   UnloadImage(image);
   UnloadRenderTexture(out);
+  UnloadTexture(field_tex);
+  UnloadRenderTexture(big);
   UnloadRenderTexture(canvas);
   assets_unload(&app.assets);
   CloseWindow();
