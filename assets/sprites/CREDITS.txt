@@ -1,0 +1,9 @@
+aliens.png           The aliens, mothership and alien bullets. The editable
+                     source is source/aliens.aseprite.
+invaders.png         The PICO-8 style sheet: the player's ship, the Hive
+                     Queen, power-ups and the warning banner.
+source/              Source files for the sheets above; not built into the
+                     game.
+
+The emote_*.png files are from Kenney's Emotes Pack (CC0), see
+LICENSE-emotes.txt.
