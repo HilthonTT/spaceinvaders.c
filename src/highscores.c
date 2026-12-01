@@ -31,7 +31,7 @@ HighScores highscores_default(void) {
   HighScores table = {0};
   for (size_t i = 0; i < sizeof(DEFAULTS) / sizeof(DEFAULTS[0]); i++) {
     highscores_insert(&table, DEFAULTS[i].name, DEFAULTS[i].score,
-                      DEFAULTS[i].wave);
+                      DEFAULTS[i].wave, DIFFICULTY_NORMAL);
   }
   return table;
 }
@@ -48,8 +48,8 @@ int highscores_rank(const HighScores *table, int score) {
   return table->count < HIGHSCORES_MAX ? table->count : -1;
 }
 
-int highscores_insert(HighScores *table, const char *name, int score,
-                      int wave) {
+int highscores_insert(HighScores *table, const char *name, int score, int wave,
+                      Difficulty difficulty) {
   int rank = highscores_rank(table, score);
   if (rank < 0) {
     return -1;
@@ -64,10 +64,25 @@ int highscores_insert(HighScores *table, const char *name, int score,
   set_name(entry, name);
   entry->score = score;
   entry->wave = wave;
+  entry->difficulty = difficulty >= 0 && difficulty < DIFFICULTY_COUNT
+                          ? difficulty
+                          : DIFFICULTY_NORMAL;
   if (table->count < HIGHSCORES_MAX) {
     table->count++;
   }
   return rank;
+}
+
+static const char *const DIFFICULTY_IDS[DIFFICULTY_COUNT] = {"easy", "normal",
+                                                             "hard"};
+
+static Difficulty parse_difficulty(const char *id) {
+  for (int d = 0; d < DIFFICULTY_COUNT; d++) {
+    if (strcmp(id, DIFFICULTY_IDS[d]) == 0) {
+      return (Difficulty)d;
+    }
+  }
+  return DIFFICULTY_NORMAL;
 }
 
 bool highscores_parse(HighScores *table, const char *text) {
@@ -81,14 +96,17 @@ bool highscores_parse(HighScores *table, const char *text) {
     size_t len = strcspn(line, "\n");
     char buf[64];
     char name[16];
+    char difficulty[16] = "normal";
     int score;
     int wave;
     if (len < sizeof(buf)) {
       memcpy(buf, line, len);
       buf[len] = '\0';
-      if (sscanf(buf, " %15s %d %d", name, &score, &wave) == 3 && score > 0 &&
-          wave > 0 && name[0] != '#') {
-        highscores_insert(table, name, score, wave);
+      if (sscanf(buf, " %15s %d %d %15s", name, &score, &wave, difficulty) >=
+              3 &&
+          score > 0 && wave > 0 && name[0] != '#') {
+        highscores_insert(table, name, score, wave,
+                          parse_difficulty(difficulty));
       }
     }
     line += len;
@@ -105,8 +123,8 @@ bool highscores_format(const HighScores *table, char *out, size_t size) {
   out[0] = '\0';
   for (int i = 0; i < table->count; i++) {
     const HighScore *e = &table->entries[i];
-    int n = snprintf(out + used, size - used, "%s %d %d\n", e->name, e->score,
-                     e->wave);
+    int n = snprintf(out + used, size - used, "%s %d %d %s\n", e->name,
+                     e->score, e->wave, DIFFICULTY_IDS[e->difficulty]);
     if (n < 0 || (size_t)n >= size - used) {
       return false;
     }

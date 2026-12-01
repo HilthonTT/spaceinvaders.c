@@ -1,6 +1,8 @@
 #ifndef SPACEINVADERS_HIGHSCORES_H
 #define SPACEINVADERS_HIGHSCORES_H
 
+#include "waves.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -15,6 +17,7 @@ typedef struct {
   int score;
   /* The wave the run ended on. */
   int wave;
+  Difficulty difficulty;
 } HighScore;
 
 /* Best first. */
@@ -32,9 +35,11 @@ int highscores_rank(const HighScores *table, int score);
 
 /* Inserts the entry at its rank, dropping the lowest if the table is full.
    Returns the rank, or -1 if it did not make the table. */
-int highscores_insert(HighScores *table, const char *name, int score, int wave);
+int highscores_insert(HighScores *table, const char *name, int score, int wave,
+                      Difficulty difficulty);
 
-/* Reads lines of "NAME SCORE WAVE". Returns false and leaves the table
+/* Reads lines of "NAME SCORE WAVE DIFFICULTY", the difficulty being easy,
+   normal or hard; without it, normal. Returns false and leaves the table
    empty if the text has no valid lines. */
 bool highscores_parse(HighScores *table, const char *text);
 

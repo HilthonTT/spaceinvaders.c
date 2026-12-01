@@ -68,13 +68,13 @@ static void clear_bunkers(Game *g) {
 
 /* A game past the intro with the player safe from alien fire. */
 static void start_playing(Game *g, uint32_t seed) {
-  game_init(g, seed, 1);
+  game_init(g, seed, 1, DIFFICULTY_NORMAL);
   run(g, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
   g->player.invulnerable = 1e6f;
 }
 
 static void test_new_game(void) {
-  game_init(&game, 1, 1);
+  game_init(&game, 1, 1, DIFFICULTY_NORMAL);
   EXPECT_EQ(game.wave, 1);
   EXPECT_EQ(game.phase, PHASE_WAVE_INTRO);
   EXPECT_EQ(game.player.lives, START_LIVES);
@@ -93,7 +93,7 @@ static void test_new_game(void) {
 }
 
 static void test_intro_then_playing(void) {
-  game_init(&game, 1, 1);
+  game_init(&game, 1, 1, DIFFICULTY_NORMAL);
   run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
   EXPECT_EQ(game.phase, PHASE_PLAYING);
   EXPECT_EQ(count_aliens(&game, ALIEN_ALIVE), game.formation.total);
@@ -211,16 +211,16 @@ static void test_wave_clear_and_next_wave(void) {
   EXPECT(run_until(&game, IDLE, EVENT_WAVE_START, 3.0f));
   EXPECT_EQ(game.wave, 2);
   EXPECT_EQ(game.phase, PHASE_WAVE_INTRO);
-  EXPECT(game.formation.y > waves_get(1).start_y);
+  EXPECT(game.formation.y > waves_get(1, DIFFICULTY_NORMAL).start_y);
 }
 
 static void test_boss_fight(void) {
-  game_init(&game, 10, BOSS_EVERY);
+  game_init(&game, 10, BOSS_EVERY, DIFFICULTY_NORMAL);
   EXPECT_EQ(game.phase, PHASE_BOSS_WARNING);
   EXPECT(saw_event(&game, EVENT_BOSS_WARNING));
   run(&game, IDLE, game_phase_length(PHASE_BOSS_WARNING) + 0.1f);
   EXPECT(game.boss.active);
-  EXPECT_EQ(game.boss.hp, waves_get(BOSS_EVERY).boss_hp);
+  EXPECT_EQ(game.boss.hp, waves_get(BOSS_EVERY, DIFFICULTY_NORMAL).boss_hp);
 
   /* The boss weaves smoothly, even as it gets hurt. */
   game.player.invulnerable = 1e6f;
@@ -244,7 +244,9 @@ static void test_boss_fight(void) {
   /* Out of the way of the extra life it drops. */
   game.player.x = 20.0f;
   EXPECT_EQ(game.bosses_beaten, 1);
-  EXPECT(game.score >= 1000 + BOSS_HIT_POINTS * waves_get(BOSS_EVERY).boss_hp);
+  EXPECT(game.score >=
+         1000 + BOSS_HIT_POINTS *
+                    waves_get(BOSS_EVERY, DIFFICULTY_NORMAL).boss_hp);
   EXPECT(run_until(&game, IDLE, EVENT_WAVE_CLEAR, 3.0f));
 
   /* Its extra life is still falling into the next wave. */
@@ -334,11 +336,27 @@ static void test_player_stays_on_field(void) {
   EXPECT(game.player.x <= (float)FIELD_WIDTH);
 }
 
+static void test_difficulty_sets_lives_and_waves(void) {
+  static Game easy;
+  static Game hard;
+  game_init(&easy, 5, 1, DIFFICULTY_EASY);
+  game_init(&hard, 5, 1, DIFFICULTY_HARD);
+  EXPECT_EQ(easy.player.lives, START_LIVES + 1);
+  EXPECT_EQ(hard.player.lives, START_LIVES - 1);
+  EXPECT(easy.info.fire_interval > hard.info.fire_interval);
+  EXPECT_EQ(hard.difficulty, DIFFICULTY_HARD);
+
+  /* Out of range falls back to normal. */
+  game_init(&easy, 5, 1, DIFFICULTY_COUNT);
+  EXPECT_EQ(easy.difficulty, DIFFICULTY_NORMAL);
+  EXPECT_EQ(easy.player.lives, START_LIVES);
+}
+
 static void test_same_seed_same_game(void) {
   static Game a;
   static Game b;
-  game_init(&a, 77, 1);
-  game_init(&b, 77, 1);
+  game_init(&a, 77, 1, DIFFICULTY_NORMAL);
+  game_init(&b, 77, 1, DIFFICULTY_NORMAL);
   for (int i = 0; i < 60 * 30; i++) {
     GameInput in = {sinf((float)i * 0.05f), i % 20 < 10};
     game_update(&a, in, DT);
@@ -367,6 +385,7 @@ int main(void) {
   RUN_TEST(test_bullets_clash);
   RUN_TEST(test_full_bullet_pool_holds_fire);
   RUN_TEST(test_player_stays_on_field);
+  RUN_TEST(test_difficulty_sets_lives_and_waves);
   RUN_TEST(test_same_seed_same_game);
   return TEST_REPORT();
 }

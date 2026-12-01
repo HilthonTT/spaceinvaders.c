@@ -20,6 +20,7 @@ enum {
 };
 
 enum {
+  SET_DIFFICULTY,
   SET_SFX,
   SET_BEAT,
   SET_SHAKE,
@@ -44,7 +45,7 @@ static const char *const MENU_ITEMS[MENU_COUNT] = {
 /* ---- The game behind the menus ---- */
 
 static void restart_demo(App *a) {
-  game_init(&a->demo, app_seed(a) ^ 0x5eedu, 1);
+  game_init(&a->demo, app_seed(a) ^ 0x5eedu, 1, DIFFICULTY_NORMAL);
   a->demo_over_time = 0.0f;
 }
 
@@ -221,7 +222,7 @@ static void draw_scores(App *a) {
   float right = p.x + p.width - 54.0f;
   float y = p.y + 60.0f;
   ui_text("RANK", left, y, 20, UI_INK_DIM);
-  ui_text("NAME", left + 120.0f, y, 20, UI_INK_DIM);
+  ui_text("NAME", left + 102.0f, y, 20, UI_INK_DIM);
   ui_text_right("SCORE", right - 120.0f, y, 20, UI_INK_DIM);
   ui_text_right("WAVE", right, y, 20, UI_INK_DIM);
 
@@ -248,7 +249,14 @@ static void draw_scores(App *a) {
       snprintf(text, sizeof(text), "%dTH", i + 1);
     }
     ui_text(text, left, row, 30, i < 3 ? PLACE_COLORS[i] : UI_INK_DIM);
-    ui_text(e->name, left + 120.0f, row, 30, ink);
+    ui_text(e->name, left + 102.0f, row, 30, ink);
+    if (e->difficulty != DIFFICULTY_NORMAL) {
+      /* Easy and hard scores are tagged so the table stays fair. */
+      bool easy = e->difficulty == DIFFICULTY_EASY;
+      ui_text(easy ? "EASY" : "HARD",
+              left + 112.0f + ui_text_width(e->name, 30), row + 6.0f, 20,
+              easy ? UI_GREEN : UI_RED);
+    }
     snprintf(text, sizeof(text), "%d", e->score);
     ui_text_right(text, right - 120.0f, row, 30, ink);
     snprintf(text, sizeof(text), "%d", e->wave);
@@ -404,8 +412,8 @@ static const Rectangle SETTINGS_PANEL = {UI_WIDTH_F / 2.0f - 320.0f, 60.0f,
 
 static Rectangle setting_row(int i) {
   Rectangle p = SETTINGS_PANEL;
-  return (Rectangle){p.x + 30.0f, p.y + 70.0f + (float)i * 70.0f,
-                     p.width - 60.0f, 58.0f};
+  return (Rectangle){p.x + 30.0f, p.y + 66.0f + (float)i * 62.0f,
+                     p.width - 60.0f, 54.0f};
 }
 
 /* The left and right arrow areas of a row's control. */
@@ -413,12 +421,29 @@ static Rectangle arrow_rect(int row, int side) {
   Rectangle r = setting_row(row);
   float right = r.x + r.width - 12.0f;
   float x = side < 0 ? right - 300.0f : right - 40.0f;
-  return (Rectangle){x, r.y + 9.0f, 40.0f, 40.0f};
+  return (Rectangle){x, r.y + 7.0f, 40.0f, 40.0f};
+}
+
+static bool is_volume(int row) {
+  return row == SET_SFX || row == SET_BEAT;
+}
+
+/* Rows a click or Confirm changes, rather than left and right only. */
+static bool steps_on_click(int row) {
+  return !is_volume(row) && row != SET_CONTROLS && row != SET_BACK;
 }
 
 static void change_setting(App *a, int row, int dir) {
   Settings *s = &a->settings;
   switch (row) {
+  case SET_DIFFICULTY:
+    s->difficulty =
+        (Difficulty)(((int)s->difficulty + (int)DIFFICULTY_COUNT + dir) %
+                     (int)DIFFICULTY_COUNT);
+    if (a->settings_from == SCREEN_PLAY) {
+      app_message(a, "The difficulty changes from the next game");
+    }
+    break;
   case SET_SFX:
     s->sfx_volume += dir;
     break;
@@ -501,7 +526,7 @@ static void update_settings(App *a) {
       if (ui_clicked(a, arrow_rect(i, -1))) {
         change_setting(a, i, -1);
       } else if (ui_clicked(a, arrow_rect(i, 1)) ||
-                 (i > SET_BEAT && ui_clicked(a, setting_row(i)))) {
+                 (steps_on_click(i) && ui_clicked(a, setting_row(i)))) {
         change_setting(a, i, 1);
       }
     }
@@ -510,7 +535,7 @@ static void update_settings(App *a) {
   if (input_pressed(ACTION_LEFT)) {
     change_setting(a, *cursor, -1);
   } else if (input_pressed(ACTION_RIGHT) ||
-             (*cursor > SET_BEAT && input_pressed(ACTION_CONFIRM))) {
+             (steps_on_click(*cursor) && input_pressed(ACTION_CONFIRM))) {
     change_setting(a, *cursor, 1);
   }
 }
@@ -531,12 +556,13 @@ static void draw_settings(App *a) {
   ui_header_panel(s, p, "SETTINGS");
 
   static const char *const LABELS[SET_BACK] = {
-      "Sound effects", "March beat", "Screen shake",
-      "Scanlines",     "Fullscreen", "Controls",
+      "Difficulty", "Sound effects", "March beat", "Screen shake",
+      "Scanlines",  "Fullscreen",    "Controls",
   };
   const Settings *st = &a->settings;
-  bool toggles[SET_BACK] = {false,         false,          st->screen_shake,
-                            st->scanlines, st->fullscreen, false};
+  bool toggles[SET_BACK] = {
+      false,         false,          false, st->screen_shake,
+      st->scanlines, st->fullscreen, false};
 
   for (int i = 0; i < SET_BACK; i++) {
     Rectangle r = setting_row(i);
@@ -545,14 +571,14 @@ static void draw_settings(App *a) {
       DrawRectangleRec(r, (Color){226, 102, 91, 60});
       DrawRectangleLinesEx(r, 3.0f, (Color){226, 102, 91, 255});
     }
-    ui_text(LABELS[i], r.x + 21.0f, r.y + 15.0f, 30,
+    ui_text(LABELS[i], r.x + 21.0f, r.y + 13.0f, 30,
             selected ? UI_INK : UI_INK_DIM);
 
     if (i == SET_CONTROLS) {
       /* Opens a screen of its own. */
       Rectangle right = arrow_rect(i, 1);
       draw_arrow(a, right, 1, selected);
-      ui_text_right("Change keys", right.x - 8.0f, r.y + 15.0f, 30,
+      ui_text_right("Change keys", right.x - 8.0f, r.y + 13.0f, 30,
                     selected ? UI_INK : UI_INK_DIM);
       continue;
     }
@@ -563,20 +589,26 @@ static void draw_settings(App *a) {
     draw_arrow(a, right, 1, selected);
     float mid_x = left.x + left.width + 8.0f;
     float mid_w = right.x - 8.0f - mid_x;
-    if (i <= SET_BEAT) {
+    if (i == SET_DIFFICULTY) {
+      Color c = st->difficulty == DIFFICULTY_EASY   ? UI_GREEN
+                : st->difficulty == DIFFICULTY_HARD ? UI_RED
+                                                    : UI_INK;
+      ui_text_centered(waves_difficulty_name(st->difficulty), mid_x + mid_w / 2,
+                       r.y + 13.0f, 30, c);
+    } else if (is_volume(i)) {
       int v = i == SET_SFX ? st->sfx_volume : st->beat_volume;
-      ui_bar((Rectangle){mid_x, r.y + 18.0f, mid_w - 54.0f, 24.0f},
+      ui_bar((Rectangle){mid_x, r.y + 16.0f, mid_w - 54.0f, 24.0f},
              (float)v / (float)SETTINGS_VOLUME_MAX,
              i == SET_SFX ? UI_BAR_BLUE : UI_BAR_GREEN);
       char text[8];
       snprintf(text, sizeof(text), "%d", v);
-      ui_text_right(text, mid_x + mid_w, r.y + 15.0f, 30, UI_INK);
+      ui_text_right(text, mid_x + mid_w, r.y + 13.0f, 30, UI_INK);
     } else {
       /* The UI pack's green and red buttons, with the word beside them. */
       bool on = toggles[i];
       float x = mid_x + mid_w / 2 - 66.0f;
-      ui_icon(s, on ? TEX_TOGGLE_ON : TEX_TOGGLE_OFF, x, r.y + 6.0f, 48.0f);
-      ui_text(on ? "ON" : "OFF", x + 60.0f, r.y + 15.0f, 30,
+      ui_icon(s, on ? TEX_TOGGLE_ON : TEX_TOGGLE_OFF, x, r.y + 3.0f, 48.0f);
+      ui_text(on ? "ON" : "OFF", x + 60.0f, r.y + 13.0f, 30,
               on ? UI_GREEN : UI_RED);
     }
   }

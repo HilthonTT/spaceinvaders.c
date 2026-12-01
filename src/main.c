@@ -385,7 +385,8 @@ static bool capture_command(const char *command, const char *args) {
     if (sscanf(args, "%7s %d %d", name, &score, &wave) != 3) {
       return false;
     }
-    app.new_rank = highscores_insert(&app.scores, name, score, wave);
+    app.new_rank =
+        highscores_insert(&app.scores, name, score, wave, DIFFICULTY_NORMAL);
     return true;
   }
   return false;

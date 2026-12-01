@@ -22,6 +22,7 @@ enum {
 
   /* Top of the player's ship, which is 16 pixels square. */
   PLAYER_Y = 206,
+  /* Ships at the start on normal; see game_start_lives. */
   START_LIVES = 3,
   LIVES_MAX = 6,
   EXTRA_LIFE_EVERY = 5000,
@@ -238,6 +239,7 @@ typedef struct {
   /* Seconds into the current phase. */
   float phase_time;
   int wave;
+  Difficulty difficulty;
   WaveInfo info;
   int score;
   int next_life_score;
@@ -267,7 +269,11 @@ typedef struct {
 } Game;
 
 /* Starts a new game at wave start_wave (1 for a normal game). */
-void game_init(Game *game, uint32_t seed, int start_wave);
+void game_init(Game *game, uint32_t seed, int start_wave,
+               Difficulty difficulty);
+
+/* Ships at the start: 4 on easy, 3 on normal and 2 on hard. */
+int game_start_lives(Difficulty difficulty);
 
 /* Advances the game dt seconds. Clears and refills game->events. */
 void game_update(Game *game, GameInput input, float dt);

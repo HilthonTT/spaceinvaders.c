@@ -17,6 +17,9 @@ enum {
   KEY_CODE_UP = 265,
 };
 
+static const char *const DIFFICULTY_IDS[DIFFICULTY_COUNT] = {"easy", "normal",
+                                                             "hard"};
+
 static const char *const BINDING_IDS[BIND_COUNT] = {"left", "right", "fire",
                                                     "pause"};
 
@@ -27,6 +30,7 @@ Settings settings_default(void) {
       .screen_shake = true,
       .scanlines = true,
       .fullscreen = false,
+      .difficulty = DIFFICULTY_NORMAL,
       /* Escape pauses too, but is kept for the menus and not listed. */
       .keys =
           {
@@ -166,6 +170,12 @@ static void apply(Settings *s, const char *key, const char *value) {
     parse_bool(value, &s->scanlines);
   } else if (strcmp(key, "fullscreen") == 0) {
     parse_bool(value, &s->fullscreen);
+  } else if (strcmp(key, "difficulty") == 0) {
+    for (int d = 0; d < DIFFICULTY_COUNT; d++) {
+      if (strcmp(value, DIFFICULTY_IDS[d]) == 0) {
+        s->difficulty = (Difficulty)d;
+      }
+    }
   }
 }
 
@@ -190,17 +200,18 @@ Settings settings_parse(const char *text) {
 }
 
 bool settings_format(const Settings *s, char *out, size_t size) {
-  int n = snprintf(out, size,
-                   "sfx_volume = %d\n"
-                   "beat_volume = %d\n"
-                   "screen_shake = %s\n"
-                   "scanlines = %s\n"
-                   "fullscreen = %s\n"
-                   "# keys_ACTION = %d raylib key codes, 0 for none\n",
-                   s->sfx_volume, s->beat_volume,
-                   s->screen_shake ? "true" : "false",
-                   s->scanlines ? "true" : "false",
-                   s->fullscreen ? "true" : "false", SETTINGS_KEYS);
+  int n = snprintf(
+      out, size,
+      "sfx_volume = %d\n"
+      "beat_volume = %d\n"
+      "screen_shake = %s\n"
+      "scanlines = %s\n"
+      "fullscreen = %s\n"
+      "difficulty = %s\n"
+      "# keys_ACTION = %d raylib key codes, 0 for none\n",
+      s->sfx_volume, s->beat_volume, s->screen_shake ? "true" : "false",
+      s->scanlines ? "true" : "false", s->fullscreen ? "true" : "false",
+      DIFFICULTY_IDS[s->difficulty], SETTINGS_KEYS);
   if (n < 0 || (size_t)n >= size) {
     return false;
   }

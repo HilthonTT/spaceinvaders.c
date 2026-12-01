@@ -62,7 +62,7 @@ static GameInput aim(const Game *g) {
 /* Plays into the first wave: a dent in the formation, scarred bunkers, a
    shot on its way up and the mothership passing over. */
 static void set_scene(Game *g, Fx *fx) {
-  game_init(g, 2024u, 1);
+  game_init(g, 2024u, 1, DIFFICULTY_NORMAL);
   fx_clear(fx);
   for (int i = 0; i < 60 * 9; i++) {
     game_update(g, aim(g), DT);

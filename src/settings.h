@@ -1,6 +1,8 @@
 #ifndef SPACEINVADERS_SETTINGS_H
 #define SPACEINVADERS_SETTINGS_H
 
+#include "waves.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -34,6 +36,8 @@ typedef struct {
   /* Draws faint scanlines over the screen, like an arcade monitor. */
   bool scanlines;
   bool fullscreen;
+  /* For new games; one already going keeps its own. */
+  Difficulty difficulty;
   KeyBindings keys;
 } Settings;
 

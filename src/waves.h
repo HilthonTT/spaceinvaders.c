@@ -10,6 +10,17 @@ enum {
   BOSS_EVERY = 5,
 };
 
+/* How hard the whole game is, chosen in the settings. */
+typedef enum {
+  DIFFICULTY_EASY,
+  DIFFICULTY_NORMAL,
+  DIFFICULTY_HARD,
+  DIFFICULTY_COUNT,
+} Difficulty;
+
+/* "Easy", "Normal" or "Hard". */
+const char *waves_difficulty_name(Difficulty difficulty);
+
 /* What one wave looks like and how hard it is. Waves count from 1. */
 typedef struct {
   bool boss;
@@ -28,7 +39,9 @@ typedef struct {
   int boss_hp;
 } WaveInfo;
 
-WaveInfo waves_get(int wave);
+/* Easy slows the march and the alien fire and weakens the Hive Queen;
+   hard does the opposite. */
+WaveInfo waves_get(int wave, Difficulty difficulty);
 
 int waves_layout_count(void);
 

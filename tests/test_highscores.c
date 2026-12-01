@@ -24,7 +24,7 @@ static void test_rank(void) {
 static void test_insert_drops_lowest(void) {
   HighScores t = highscores_default();
   int lowest = t.entries[HIGHSCORES_MAX - 1].score;
-  EXPECT_EQ(highscores_insert(&t, "new", 4500, 5), 1);
+  EXPECT_EQ(highscores_insert(&t, "new", 4500, 5, DIFFICULTY_NORMAL), 1);
   EXPECT_EQ(t.count, HIGHSCORES_MAX);
   EXPECT(strcmp(t.entries[1].name, "NEW") == 0);
   EXPECT_EQ(t.entries[1].wave, 5);
@@ -33,15 +33,17 @@ static void test_insert_drops_lowest(void) {
 
 static void test_names_are_cleaned(void) {
   HighScores t = {0};
-  highscores_insert(&t, "a!", 10, 1);
-  highscores_insert(&t, "toolong", 20, 1);
+  highscores_insert(&t, "a!", 10, 1, DIFFICULTY_NORMAL);
+  highscores_insert(&t, "toolong", 20, 1, DIFFICULTY_NORMAL);
   EXPECT(strcmp(t.entries[0].name, "TOO") == 0);
   EXPECT(strcmp(t.entries[1].name, "A--") == 0);
 }
 
 static void test_round_trip(void) {
   HighScores t = highscores_default();
-  highscores_insert(&t, "HAN", 12345, 9);
+  highscores_insert(&t, "HAN", 12345, 9, DIFFICULTY_NORMAL);
+  highscores_insert(&t, "EZY", 6000, 7, DIFFICULTY_EASY);
+  highscores_insert(&t, "HRD", 5500, 6, DIFFICULTY_HARD);
   char text[1024];
   EXPECT(highscores_format(&t, text, sizeof(text)));
 
@@ -52,6 +54,7 @@ static void test_round_trip(void) {
     EXPECT(strcmp(back.entries[i].name, t.entries[i].name) == 0);
     EXPECT_EQ(back.entries[i].score, t.entries[i].score);
     EXPECT_EQ(back.entries[i].wave, t.entries[i].wave);
+    EXPECT_EQ(back.entries[i].difficulty, t.entries[i].difficulty);
   }
 }
 
@@ -76,6 +79,16 @@ static void test_parse_reads_line_by_line(void) {
   EXPECT_EQ(t.count, 2);
 }
 
+static void test_difficulty_is_optional(void) {
+  HighScores t;
+  /* Files from before difficulties, and unknown names, read as normal. */
+  EXPECT(highscores_parse(&t, "ABC 100 2\nDEF 90 2 hard\nGHI 80 1 wild\n"));
+  EXPECT_EQ(t.count, 3);
+  EXPECT_EQ(t.entries[0].difficulty, DIFFICULTY_NORMAL);
+  EXPECT_EQ(t.entries[1].difficulty, DIFFICULTY_HARD);
+  EXPECT_EQ(t.entries[2].difficulty, DIFFICULTY_NORMAL);
+}
+
 int main(void) {
   RUN_TEST(test_default_table_is_full_and_sorted);
   RUN_TEST(test_rank);
@@ -84,5 +97,6 @@ int main(void) {
   RUN_TEST(test_round_trip);
   RUN_TEST(test_parse_rejects_garbage);
   RUN_TEST(test_parse_reads_line_by_line);
+  RUN_TEST(test_difficulty_is_optional);
   return TEST_REPORT();
 }

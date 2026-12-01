@@ -10,6 +10,7 @@ static void test_round_trip(void) {
   s.screen_shake = false;
   s.scanlines = false;
   s.fullscreen = true;
+  s.difficulty = DIFFICULTY_HARD;
 
   char text[256];
   EXPECT(settings_format(&s, text, sizeof(text)));
@@ -19,6 +20,7 @@ static void test_round_trip(void) {
   EXPECT(!back.screen_shake);
   EXPECT(!back.scanlines);
   EXPECT(back.fullscreen);
+  EXPECT_EQ(back.difficulty, DIFFICULTY_HARD);
 }
 
 static void test_bad_values_keep_defaults(void) {
@@ -26,11 +28,13 @@ static void test_bad_values_keep_defaults(void) {
   Settings s = settings_parse("sfx_volume = 99\n"
                               "beat_volume = loud\n"
                               "scanlines = maybe\n"
+                              "difficulty = brutal\n"
                               "unknown = 1\n"
                               "no equals sign\n");
   EXPECT_EQ(s.sfx_volume, d.sfx_volume);
   EXPECT_EQ(s.beat_volume, d.beat_volume);
   EXPECT_EQ(s.scanlines, d.scanlines);
+  EXPECT_EQ(s.difficulty, d.difficulty);
 }
 
 static void test_spaces_and_crlf(void) {

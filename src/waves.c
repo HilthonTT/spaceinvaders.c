@@ -52,7 +52,20 @@ const char *waves_layout_row(int layout, int row) {
   return LAYOUTS[layout][row];
 }
 
-WaveInfo waves_get(int wave) {
+const char *waves_difficulty_name(Difficulty difficulty) {
+  switch (difficulty) {
+  case DIFFICULTY_EASY:
+    return "Easy";
+  case DIFFICULTY_HARD:
+    return "Hard";
+  case DIFFICULTY_NORMAL:
+  case DIFFICULTY_COUNT:
+    break;
+  }
+  return "Normal";
+}
+
+WaveInfo waves_get(int wave, Difficulty difficulty) {
   if (wave < 1) {
     wave = 1;
   }
@@ -71,5 +84,23 @@ WaveInfo waves_get(int wave) {
       .bullets_max = 3 + capped / 2,
       .boss_hp = 40 + 25 * bosses_before,
   };
+
+  switch (difficulty) {
+  case DIFFICULTY_EASY:
+    info.step_interval *= 1.2f;
+    info.fire_interval *= 1.5f;
+    info.bullets_max = info.bullets_max > 2 ? info.bullets_max - 1 : 2;
+    info.boss_hp = info.boss_hp * 3 / 4;
+    break;
+  case DIFFICULTY_HARD:
+    info.step_interval *= 0.85f;
+    info.fire_interval *= 0.7f;
+    info.bullets_max += 2;
+    info.boss_hp = info.boss_hp * 5 / 4;
+    break;
+  case DIFFICULTY_NORMAL:
+  case DIFFICULTY_COUNT:
+    break;
+  }
   return info;
 }

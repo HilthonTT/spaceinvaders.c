@@ -20,7 +20,7 @@ enum { OVER_AGAIN, OVER_SCORES, OVER_MENU, OVER_COUNT };
 static const char NAME_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 void play_start(App *a, int wave) {
-  game_init(&a->game, app_seed(a), wave);
+  game_init(&a->game, app_seed(a), wave, a->settings.difficulty);
   fx_clear(&a->fx);
   a->play = (PlayState){
       .overlay = OVERLAY_NONE, .rank = -1, .start_wave = wave < 1 ? 1 : wave};
@@ -181,8 +181,8 @@ GameInput play_autopilot(const Game *g) {
 /* ---- Updating ---- */
 
 static void finish_name(App *a) {
-  int rank =
-      highscores_insert(&a->scores, a->play.name, a->game.score, a->game.wave);
+  int rank = highscores_insert(&a->scores, a->play.name, a->game.score,
+                               a->game.wave, a->game.difficulty);
   a->new_rank = rank;
   app_save_scores(a);
   assets_play(&a->assets, SFX_UI_SELECT);
@@ -449,13 +449,14 @@ static void draw_stats(App *a, Rectangle panel, float y) {
   snprintf(accuracy, sizeof(accuracy), "%d / %d", g->hits, g->shots);
   format_time(time, sizeof(time), g->time);
 
-  const char *labels[] = {"Score", "Wave reached", "Aliens destroyed",
-                          "Hits / shots", "Time"};
-  const char *values[] = {score, wave, kills, accuracy, time};
+  const char *labels[] = {"Score",        "Wave reached", "Aliens destroyed",
+                          "Hits / shots", "Time",         "Difficulty"};
+  const char *values[] = {score,    wave, kills,
+                          accuracy, time, waves_difficulty_name(g->difficulty)};
   float left = panel.x + 48.0f;
   float right = panel.x + panel.width - 48.0f;
-  for (int i = 0; i < 5; i++) {
-    float row = y + (float)i * 42.0f;
+  for (int i = 0; i < 6; i++) {
+    float row = y + (float)i * 40.0f;
     ui_text(labels[i], left, row, 30, UI_INK_DIM);
     ui_text_right(values[i], right, row, 30, i == 0 ? UI_ACCENT : UI_INK);
   }
@@ -529,7 +530,7 @@ static void draw_game_over(App *a) {
                      on ? UI_ACCENT : UI_RED);
   }
 
-  draw_stats(a, panel, panel.y + 160.0f);
+  draw_stats(a, panel, panel.y + 148.0f);
 
   static const char *const ITEMS[OVER_COUNT] = {"Play again", "High scores",
                                                 "Main menu"};

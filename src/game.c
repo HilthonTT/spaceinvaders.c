@@ -310,7 +310,7 @@ static AlienKind kind_from_char(char c) {
 
 static void start_wave(Game *g, int wave) {
   g->wave = wave;
-  g->info = waves_get(wave);
+  g->info = waves_get(wave, g->difficulty);
   g->phase_time = 0.0f;
   /* Power-ups still falling carry over, such as the boss's extra life. */
   clear_bullets(g);
@@ -356,13 +356,29 @@ static void start_wave(Game *g, int wave) {
   emit(g, EVENT_WAVE_START, (float)FIELD_WIDTH / 2, 0.0f, wave);
 }
 
-void game_init(Game *g, uint32_t seed, int first_wave) {
+int game_start_lives(Difficulty difficulty) {
+  switch (difficulty) {
+  case DIFFICULTY_EASY:
+    return START_LIVES + 1;
+  case DIFFICULTY_HARD:
+    return START_LIVES - 1;
+  case DIFFICULTY_NORMAL:
+  case DIFFICULTY_COUNT:
+    break;
+  }
+  return START_LIVES;
+}
+
+void game_init(Game *g, uint32_t seed, int first_wave, Difficulty difficulty) {
   memset(g, 0, sizeof(*g));
   g->rng = rng_seed(seed);
+  g->difficulty = difficulty >= 0 && difficulty < DIFFICULTY_COUNT
+                      ? difficulty
+                      : DIFFICULTY_NORMAL;
   g->next_life_score = EXTRA_LIFE_EVERY;
   g->player = (Player){
       .x = (float)FIELD_WIDTH / 2,
-      .lives = START_LIVES,
+      .lives = game_start_lives(g->difficulty),
   };
   start_wave(g, first_wave < 1 ? 1 : first_wave);
 }

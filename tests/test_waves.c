@@ -24,30 +24,50 @@ static void test_layouts_are_well_formed(void) {
 
 static void test_boss_every_fifth_wave(void) {
   for (int w = 1; w <= 20; w++) {
-    EXPECT_EQ(waves_get(w).boss, w % BOSS_EVERY == 0);
+    EXPECT_EQ(waves_get(w, DIFFICULTY_NORMAL).boss, w % BOSS_EVERY == 0);
   }
 }
 
 static void test_difficulty_rises(void) {
-  WaveInfo first = waves_get(1);
-  WaveInfo later = waves_get(9);
+  WaveInfo first = waves_get(1, DIFFICULTY_NORMAL);
+  WaveInfo later = waves_get(9, DIFFICULTY_NORMAL);
   EXPECT(later.step_interval < first.step_interval);
   EXPECT(later.fire_interval < first.fire_interval);
   EXPECT(later.bullets_max >= first.bullets_max);
-  EXPECT(waves_get(10).boss_hp > waves_get(5).boss_hp);
+  EXPECT(waves_get(10, DIFFICULTY_NORMAL).boss_hp >
+         waves_get(5, DIFFICULTY_NORMAL).boss_hp);
+}
+
+static void test_difficulty_levels(void) {
+  for (int w = 1; w <= 12; w++) {
+    WaveInfo easy = waves_get(w, DIFFICULTY_EASY);
+    WaveInfo normal = waves_get(w, DIFFICULTY_NORMAL);
+    WaveInfo hard = waves_get(w, DIFFICULTY_HARD);
+    EXPECT(easy.step_interval > normal.step_interval);
+    EXPECT(hard.step_interval < normal.step_interval);
+    EXPECT(easy.fire_interval > normal.fire_interval);
+    EXPECT(hard.fire_interval < normal.fire_interval);
+    EXPECT(easy.bullets_max <= normal.bullets_max && easy.bullets_max >= 2);
+    EXPECT(hard.bullets_max > normal.bullets_max);
+    EXPECT(easy.boss_hp < normal.boss_hp && hard.boss_hp > normal.boss_hp);
+    /* The same waves, only harder or easier. */
+    EXPECT_EQ(easy.boss, normal.boss);
+    EXPECT_EQ(hard.layout, normal.layout);
+  }
 }
 
 static void test_layouts_cycle_skipping_bosses(void) {
   /* Waves 1 to 4 use every layout once, and wave 6 starts over. */
-  EXPECT_EQ(waves_get(1).layout, 0);
-  EXPECT_EQ(waves_get(4).layout, 3 % waves_layout_count());
-  EXPECT_EQ(waves_get(6).layout, 4 % waves_layout_count());
+  EXPECT_EQ(waves_get(1, DIFFICULTY_NORMAL).layout, 0);
+  EXPECT_EQ(waves_get(4, DIFFICULTY_NORMAL).layout, 3 % waves_layout_count());
+  EXPECT_EQ(waves_get(6, DIFFICULTY_NORMAL).layout, 4 % waves_layout_count());
 }
 
 int main(void) {
   RUN_TEST(test_layouts_are_well_formed);
   RUN_TEST(test_boss_every_fifth_wave);
   RUN_TEST(test_difficulty_rises);
+  RUN_TEST(test_difficulty_levels);
   RUN_TEST(test_layouts_cycle_skipping_bosses);
   return TEST_REPORT();
 }

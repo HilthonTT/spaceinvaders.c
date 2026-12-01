@@ -466,6 +466,11 @@ void render_hud(const App *app, const Game *g) {
   ui_text_right("WAVE", UI_WIDTH_F - 24.0f, 9, 20, UI_DIM);
   snprintf(text, sizeof(text), "%d", g->wave);
   ui_text_right(text, UI_WIDTH_F - 24.0f, 30, 30, UI_WHITE);
+  if (g->difficulty != DIFFICULTY_NORMAL) {
+    bool easy = g->difficulty == DIFFICULTY_EASY;
+    ui_text_right(easy ? "EASY" : "HARD", UI_WIDTH_F - 24.0f, 66, 20,
+                  easy ? UI_GREEN : UI_RED);
+  }
 
   draw_boss_bar(g);
   draw_power_timers(app, g);
