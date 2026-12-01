@@ -1,0 +1,126 @@
+#ifndef SPACEINVADERS_UI_H
+#define SPACEINVADERS_UI_H
+
+/* Drawing happens in two layers:
+
+   - the pixel canvas (VIEW_WIDTH by VIEW_HEIGHT) holds the world, drawn
+     with the pixel art sheets and scaled up to the window;
+   - the UI layer (UI_WIDTH by UI_HEIGHT units) lies exactly over it but is
+     drawn at window resolution, for the HUD and menus.
+
+   A canvas pixel is UI_SCALE units, and the pixel art UI pack is drawn at
+   that same scale, so its pixels line up with the game's. Text uses
+   raylib's built-in pixel font at multiples of its 10 pixel size. */
+
+#include "app.h"
+
+#include <raylib.h>
+#include <stdbool.h>
+
+#define UI_SCALE_F ((float)UI_SCALE)
+
+#define UI_WHITE ((Color){255, 255, 255, 255})
+#define UI_DIM ((Color){168, 182, 210, 255})
+#define UI_SHADOW ((Color){10, 12, 30, 220})
+#define UI_ACCENT ((Color){255, 214, 92, 255})
+#define UI_CYAN ((Color){110, 214, 255, 255})
+#define UI_GREEN ((Color){120, 232, 110, 255})
+#define UI_RED ((Color){255, 112, 100, 255})
+/* Text on the dark panels. */
+#define UI_INK ((Color){236, 240, 250, 255})
+#define UI_INK_DIM ((Color){140, 162, 190, 255})
+/* Text on the light slate buttons. */
+#define UI_BUTTON_INK ((Color){34, 38, 58, 255})
+
+/* Fill colours for ui_bar, from the UI pack's palette. */
+#define UI_BAR_RED ((Color){226, 102, 91, 255})
+#define UI_BAR_BLUE ((Color){86, 168, 236, 255})
+#define UI_BAR_GREEN ((Color){110, 190, 76, 255})
+#define UI_BAR_YELLOW ((Color){242, 190, 60, 255})
+
+typedef enum {
+  PROMPT_MOVE,
+  PROMPT_FIRE,
+  PROMPT_PAUSE,
+  PROMPT_CONFIRM,
+  PROMPT_BACK,
+  PROMPT_NAVIGATE,
+  PROMPT_ADJUST,
+} Prompt;
+
+/* Text sizes are rounded to a multiple of 10 so the pixel font stays
+   sharp. */
+float ui_text_width(const char *text, float size);
+
+/* Text with its top-left at (x, y). Light text gets a pixel drop
+   shadow. */
+void ui_text(const char *text, float x, float y, float size, Color color);
+
+void ui_text_centered(const char *text, float cx, float y, float size,
+                      Color color);
+
+void ui_text_right(const char *text, float right, float y, float size,
+                   Color color);
+
+/* Starts and ends drawing in the UI layer. */
+void ui_begin(const App *app);
+void ui_end(void);
+
+/* The mouse in UI units. */
+Vector2 ui_mouse(const App *app);
+
+/* A UI pack tile stretched over rect as a nine-patch, at the canvas's
+   pixel scale: TEX_PANEL, TEX_BUTTON or TEX_BUTTON_LIT. */
+void ui_frame(const Assets *assets, Tex texture, Rectangle rect);
+
+/* A dark riveted panel. */
+void ui_panel(const Assets *assets, Rectangle rect);
+
+/* A panel with a red ribbon across its top holding a title. */
+void ui_header_panel(const Assets *assets, Rectangle rect, const char *title);
+
+/* A ribbon centred on cx with its top at y, holding text. It is 78 units
+   tall. */
+void ui_ribbon(const Assets *assets, const char *text, float cx, float y);
+
+/* A button; selected ones are lit red. Returns true when the mouse is over
+   it, and marks the pointer as hovering. */
+bool ui_button(App *app, const char *label, Rectangle rect, bool selected);
+
+/* True when the left mouse button was released over rect this frame. */
+bool ui_clicked(const App *app, Rectangle rect);
+
+/* A pixel arrow pointing left (dir -1), right (1), up (-2) or down (2),
+   centred on (cx, cy). */
+void ui_arrow(float cx, float cy, int dir, Color color);
+
+/* A pixel gauge filled to fraction (0 to 1) with color. */
+void ui_bar(Rectangle rect, float fraction, Color color);
+
+/* A pixel art sprite from a sheet, scale UI units per sprite pixel. */
+void ui_sprite(const Assets *assets, Tex sheet, Rectangle source, float x,
+               float y, float scale, Color tint);
+
+/* Draws a texture fitted into a size by size square. */
+void ui_icon(const Assets *assets, Tex texture, float x, float y, float size);
+
+/* The prompt icons for prompt, as keys or gamepad buttons depending on
+   what was used last, each size units square. Returns the width drawn. */
+float ui_prompt(const Assets *assets, Prompt prompt, float x, float y,
+                float size);
+
+/* A prompt followed by a label. Returns the width drawn. */
+float ui_hint(const Assets *assets, Prompt prompt, const char *label, float x,
+              float y, float size, Color color);
+
+float ui_hint_width(Prompt prompt, const char *label, float size);
+
+/* A row of hints centred on cx. */
+void ui_hints(const Assets *assets, const Prompt *prompts,
+              const char *const *labels, int count, float cx, float y,
+              float size, Color color);
+
+/* The mouse pointer, when the mouse is in use. */
+void ui_cursor(const App *app, bool show);
+
+#endif

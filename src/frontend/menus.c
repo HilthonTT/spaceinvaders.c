@@ -1,0 +1,593 @@
+#include "menus.h"
+
+#include "input.h"
+#include "play.h"
+#include "render.h"
+#include "ui.h"
+
+#include <math.h>
+#include <stdio.h>
+
+enum {
+  MENU_PLAY,
+  MENU_SCORES,
+  MENU_HELP,
+  MENU_SETTINGS,
+  MENU_QUIT,
+  MENU_COUNT,
+};
+
+enum {
+  SET_SFX,
+  SET_MUSIC,
+  SET_SHAKE,
+  SET_SCANLINES,
+  SET_FULLSCREEN,
+  SET_BACK,
+  SET_COUNT,
+};
+
+static const char *const MENU_ITEMS[MENU_COUNT] = {
+    "Play", "High scores", "How to play", "Settings", "Quit",
+};
+
+/* ---- The game behind the menus ---- */
+
+static void restart_demo(App *a) {
+  game_init(&a->demo, app_seed(a) ^ 0x5eedu, 1);
+  a->demo_over_time = 0.0f;
+}
+
+void menus_init(App *a) {
+  restart_demo(a);
+  a->new_rank = -1;
+}
+
+static void update_demo(App *a) {
+  game_update(&a->demo, play_autopilot(&a->demo), a->dt);
+  fx_events(&a->fx, &a->demo, false);
+  fx_update(&a->fx, &a->demo, a->dt);
+  if (a->demo.phase == PHASE_GAME_OVER || a->demo.wave > 4) {
+    a->demo_over_time += a->dt;
+    if (a->demo_over_time > 3.0f) {
+      restart_demo(a);
+      fx_clear(&a->fx);
+    }
+  }
+}
+
+/* ---- Shared helpers ---- */
+
+static void go(App *a, Screen screen) {
+  a->screen = screen;
+}
+
+static void back_to_menu(App *a, int cursor) {
+  assets_play(&a->assets, SFX_UI_BACK);
+  a->menu_cursor = cursor;
+  go(a, SCREEN_MENU);
+}
+
+static bool move_cursor(App *a, int *cursor, int count) {
+  if (input_pressed(ACTION_UP)) {
+    *cursor = (*cursor + count - 1) % count;
+    assets_play(&a->assets, SFX_UI_MOVE);
+    return true;
+  }
+  if (input_pressed(ACTION_DOWN)) {
+    *cursor = (*cursor + 1) % count;
+    assets_play(&a->assets, SFX_UI_MOVE);
+    return true;
+  }
+  return false;
+}
+
+/* A Back button at the bottom of a panel. */
+static Rectangle back_button(Rectangle panel) {
+  return (Rectangle){panel.x + panel.width / 2 - 120.0f,
+                     panel.y + panel.height - 84.0f, 240.0f, 56.0f};
+}
+
+/* ---- Main menu ---- */
+
+static Rectangle menu_button(int i) {
+  return (Rectangle){UI_WIDTH / 2.0f - 160.0f, 318.0f + (float)i * 64.0f,
+                     320.0f, 54.0f};
+}
+
+static void menu_choose(App *a, int item) {
+  assets_play(&a->assets, SFX_UI_SELECT);
+  switch (item) {
+  case MENU_PLAY:
+    play_start(a, 1);
+    break;
+  case MENU_SCORES:
+    go(a, SCREEN_SCORES);
+    break;
+  case MENU_HELP:
+    go(a, SCREEN_HELP);
+    break;
+  case MENU_SETTINGS:
+    a->settings_from = SCREEN_MENU;
+    a->settings_cursor = 0;
+    go(a, SCREEN_SETTINGS);
+    break;
+  case MENU_QUIT:
+  default:
+    a->quit = true;
+    break;
+  }
+}
+
+static void update_menu(App *a) {
+  move_cursor(a, &a->menu_cursor, MENU_COUNT);
+  for (int i = 0; i < MENU_COUNT; i++) {
+    if (ui_clicked(a, menu_button(i))) {
+      menu_choose(a, i);
+      return;
+    }
+  }
+  if (input_pressed(ACTION_CONFIRM)) {
+    menu_choose(a, a->menu_cursor);
+  }
+}
+
+static void draw_title(App *a) {
+  float cx = UI_WIDTH / 2.0f;
+  /* Bobs in whole pixels of the title font. */
+  float bob = roundf(sinf(a->time * 1.6f) * 1.0f) * 6.0f;
+
+  ui_text_centered("V O I D", cx, 66.0f + bob, 50, UI_CYAN);
+
+  /* The main word, with a green pixel outline one font pixel wide. */
+  const char *word = "INVADERS";
+  const float size = 120.0f;
+  const float px = size / 10.0f;
+  float w = ui_text_width(word, size);
+  float x = floorf(cx - w / 2);
+  float y = 124.0f + bob;
+  Font font = GetFontDefault();
+  /* A solid shadow one font pixel down and right, then the face. */
+  DrawTextEx(font, word, (Vector2){x + px, y + px}, size, px,
+             (Color){0, 70, 46, 255});
+  DrawTextEx(font, word, (Vector2){x, y}, size, px, (Color){0, 228, 54, 255});
+
+  ui_text_centered("Hold the line. Save the last bunkers.", cx, 264.0f, 20,
+                   UI_DIM);
+}
+
+static void draw_menu(App *a) {
+  /* Darken the middle so the title and buttons stand out from the demo. */
+  DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, (Color){4, 4, 16, 110});
+  /* Darker still behind the title. */
+  DrawRectangleGradientV(0, 40, UI_WIDTH, 270, (Color){4, 4, 16, 150},
+                         (Color){4, 4, 16, 0});
+  DrawRectangleGradientH(0, 0, UI_WIDTH / 2, UI_HEIGHT, (Color){4, 4, 16, 0},
+                         (Color){4, 4, 16, 120});
+  DrawRectangleGradientH(UI_WIDTH / 2, 0, UI_WIDTH / 2, UI_HEIGHT,
+                         (Color){4, 4, 16, 120}, (Color){4, 4, 16, 0});
+
+  draw_title(a);
+  for (int i = 0; i < MENU_COUNT; i++) {
+    if (ui_button(a, MENU_ITEMS[i], menu_button(i), a->menu_cursor == i)) {
+      a->menu_cursor = i;
+    }
+  }
+
+  static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_CONFIRM};
+  static const char *const LABELS[] = {"Choose", "Select"};
+  ui_hints(&a->assets, PROMPTS, LABELS, 2, UI_WIDTH / 2.0f, 648.0f, 36.0f,
+           UI_WHITE);
+
+  if (a->scores.count > 0) {
+    char best[64];
+    snprintf(best, sizeof(best), "Best  %s  %d", a->scores.entries[0].name,
+             a->scores.entries[0].score);
+    ui_text(best, 24, UI_HEIGHT - 48.0f, 20, UI_ACCENT);
+  }
+  ui_text_right("v1.0.0", UI_WIDTH - 24.0f, UI_HEIGHT - 48.0f, 20, UI_DIM);
+}
+
+/* ---- High scores ---- */
+
+static const Rectangle SCORES_PANEL = {UI_WIDTH / 2.0f - 300.0f, 40.0f, 600.0f,
+                                       640.0f};
+
+static void update_scores(App *a) {
+  if (input_pressed(ACTION_BACK) || input_pressed(ACTION_CONFIRM) ||
+      ui_clicked(a, back_button(SCORES_PANEL))) {
+    a->new_rank = -1;
+    back_to_menu(a, MENU_SCORES);
+  }
+}
+
+static void draw_scores(App *a) {
+  const Assets *s = &a->assets;
+  Rectangle p = SCORES_PANEL;
+  ui_header_panel(s, p, "HIGH SCORES");
+
+  float left = p.x + 54.0f;
+  float right = p.x + p.width - 54.0f;
+  float y = p.y + 60.0f;
+  ui_text("RANK", left, y, 20, UI_INK_DIM);
+  ui_text("NAME", left + 120.0f, y, 20, UI_INK_DIM);
+  ui_text_right("SCORE", right - 120.0f, y, 20, UI_INK_DIM);
+  ui_text_right("WAVE", right, y, 20, UI_INK_DIM);
+
+  static const char *const PLACES[] = {"1ST", "2ND", "3RD"};
+  static const Color PLACE_COLORS[] = {
+      {255, 214, 92, 255}, {200, 214, 232, 255}, {222, 150, 96, 255}};
+  for (int i = 0; i < a->scores.count; i++) {
+    const HighScore *e = &a->scores.entries[i];
+    float row = y + 36.0f + (float)i * 45.0f;
+    Rectangle band = {p.x + 27.0f, row - 9.0f, p.width - 54.0f, 42.0f};
+    if (i == a->new_rank) {
+      bool on = fmodf(a->time * 4.0f, 2.0f) < 1.0f;
+      DrawRectangleRec(band, on ? (Color){226, 102, 91, 200}
+                                : (Color){142, 63, 56, 200});
+    } else if (i % 2 == 0) {
+      DrawRectangleRec(band, (Color){255, 255, 255, 14});
+    }
+
+    Color ink = i < 3 ? UI_INK : UI_INK_DIM;
+    char text[32];
+    if (i < 3) {
+      snprintf(text, sizeof(text), "%s", PLACES[i]);
+    } else {
+      snprintf(text, sizeof(text), "%dTH", i + 1);
+    }
+    ui_text(text, left, row, 30, i < 3 ? PLACE_COLORS[i] : UI_INK_DIM);
+    ui_text(e->name, left + 120.0f, row, 30, ink);
+    snprintf(text, sizeof(text), "%d", e->score);
+    ui_text_right(text, right - 120.0f, row, 30, ink);
+    snprintf(text, sizeof(text), "%d", e->wave);
+    ui_text_right(text, right, row, 30, ink);
+  }
+
+  ui_button(a, "Back", back_button(p), true);
+}
+
+/* ---- How to play ---- */
+
+static const Rectangle HELP_PANEL = {36.0f, 45.0f, UI_WIDTH - 72.0f, 645.0f};
+
+static void update_help(App *a) {
+  if (input_pressed(ACTION_BACK) || input_pressed(ACTION_CONFIRM) ||
+      ui_clicked(a, back_button(HELP_PANEL))) {
+    back_to_menu(a, MENU_HELP);
+  }
+}
+
+/* A dark slot with a slate rim behind a sprite. */
+static void sprite_tile(const Assets *s, Tex sheet, Rectangle src, float x,
+                        float y, float size, float scale) {
+  DrawRectangleRec((Rectangle){x, y, size, size}, (Color){81, 95, 107, 255});
+  DrawRectangleRec((Rectangle){x + 3, y + 3, size - 6, size - 6},
+                   (Color){14, 16, 30, 255});
+  float w = src.width * scale;
+  float h = src.height * scale;
+  ui_sprite(s, sheet, src, floorf(x + (size - w) / 2),
+            floorf(y + (size - h) / 2), scale, WHITE);
+}
+
+static void section(const char *title, float x, float y) {
+  ui_text(title, x, y, 30, UI_ACCENT);
+  DrawRectangle((int)x, (int)(y + 39.0f), 297, 3, (Color){81, 95, 107, 255});
+}
+
+static void draw_help(App *a) {
+  const Assets *s = &a->assets;
+  Rectangle p = HELP_PANEL;
+  ui_header_panel(s, p, "HOW TO PLAY");
+
+  float top = p.y + 70.0f;
+  float col1 = p.x + 48.0f;
+  float col2 = p.x + 384.0f;
+  float col3 = p.x + 728.0f;
+
+  /* Controls. */
+  section("CONTROLS", col1, top);
+  struct {
+    Prompt prompt;
+    const char *label;
+  } controls[] = {
+      {PROMPT_MOVE, "Move"},
+      {PROMPT_FIRE, "Fire (hold)"},
+      {PROMPT_PAUSE, "Pause"},
+  };
+  for (int i = 0; i < 3; i++) {
+    float y = top + 54.0f + (float)i * 62.0f;
+    ui_prompt(s, controls[i].prompt, col1, y, 48.0f);
+    ui_text(controls[i].label, col1 + 66.0f, y + 9.0f, 30, UI_INK);
+  }
+  ui_text("A and D move too,", col1, top + 252.0f, 20, UI_INK_DIM);
+  ui_text("Z and J fire too.", col1, top + 282.0f, 20, UI_INK_DIM);
+  ui_text("Gamepads work too.", col1, top + 312.0f, 20, UI_INK_DIM);
+
+  /* Enemies. */
+  section("ENEMIES", col2, top);
+  struct {
+    Tex sheet;
+    Rectangle src;
+    float scale;
+    const char *name;
+    const char *points;
+  } enemies[] = {
+      {TEX_ALIENS, render_alien_frame(ALIEN_DART, (int)(a->time * 6.0f)), 3.0f,
+       "Dart", "30 pts"},
+      {TEX_ALIENS, render_alien_frame(ALIEN_CRAB, (int)(a->time * 6.0f)), 3.0f,
+       "Crab", "20 pts"},
+      {TEX_ALIENS, render_alien_frame(ALIEN_BRUTE, (int)(a->time * 6.0f)), 3.0f,
+       "Brute", "10 pts"},
+      {TEX_ALIENS, render_ufo_frame((int)(a->time * 8.0f)), 1.0f, "Mothership",
+       "50-300 pts"},
+      {TEX_INVADERS, render_boss_frame(), 2.0f, "Hive Queen", "1000+ pts"},
+  };
+  for (int i = 0; i < 5; i++) {
+    float y = top + 54.0f + (float)i * 66.0f;
+    Rectangle src = enemies[i].src;
+    if (enemies[i].sheet == TEX_ALIENS && src.width == 32.0f) {
+      /* The alien frames have empty space on both sides. */
+      src.x += 8.0f;
+      src.width = 16.0f;
+    }
+    sprite_tile(s, enemies[i].sheet, src, col2, y, 57.0f, enemies[i].scale);
+    ui_text(enemies[i].name, col2 + 72.0f, y + 3.0f, 30, UI_INK);
+    ui_text(enemies[i].points, col2 + 72.0f, y + 36.0f, 20, UI_INK_DIM);
+  }
+
+  /* Power-ups. */
+  section("POWER-UPS", col3, top);
+  static const char *const DESCRIPTIONS[POWER_COUNT] = {
+      "Fire much faster",
+      "Three shots at once",
+      "Blocks one hit",
+      "One more ship",
+  };
+  for (int i = 0; i < POWER_COUNT; i++) {
+    float y = top + 54.0f + (float)i * 66.0f;
+    sprite_tile(s, TEX_INVADERS, render_power_frame((PowerKind)i), col3, y,
+                57.0f, 4.0f);
+    ui_text(game_power_name((PowerKind)i), col3 + 72.0f, y + 3.0f, 30, UI_INK);
+    ui_text(DESCRIPTIONS[i], col3 + 72.0f, y + 36.0f, 20, UI_INK_DIM);
+  }
+  ui_text("Dropped by aliens", col3, top + 324.0f, 20, UI_INK_DIM);
+  ui_text("and the mothership.", col3, top + 354.0f, 20, UI_INK_DIM);
+
+  /* Rules. */
+  float rules = top + 400.0f;
+  DrawRectangle((int)(p.x + 45.0f), (int)(rules - 18.0f),
+                (int)(p.width - 90.0f), 3, (Color){81, 95, 107, 255});
+  ui_text_centered("Clear every alien to finish a wave. Every fifth wave, "
+                   "the Hive Queen attacks.",
+                   p.x + p.width / 2, rules, 20, UI_INK);
+  ui_text_centered("Don't let the formation land. Extra ship every 5000 "
+                   "points.",
+                   p.x + p.width / 2, rules + 30.0f, 20, UI_INK);
+
+  ui_button(a, "Back", back_button(p), true);
+}
+
+/* ---- Settings ---- */
+
+static const Rectangle SETTINGS_PANEL = {UI_WIDTH / 2.0f - 320.0f, 60.0f,
+                                         640.0f, 600.0f};
+
+static Rectangle setting_row(int i) {
+  Rectangle p = SETTINGS_PANEL;
+  return (Rectangle){p.x + 30.0f, p.y + 70.0f + (float)i * 70.0f,
+                     p.width - 60.0f, 58.0f};
+}
+
+/* The left and right arrow areas of a row's control. */
+static Rectangle arrow_rect(int row, int side) {
+  Rectangle r = setting_row(row);
+  float right = r.x + r.width - 12.0f;
+  float x = side < 0 ? right - 300.0f : right - 40.0f;
+  return (Rectangle){x, r.y + 9.0f, 40.0f, 40.0f};
+}
+
+static void change_setting(App *a, int row, int dir) {
+  Settings *s = &a->settings;
+  switch (row) {
+  case SET_SFX:
+    s->sfx_volume += dir;
+    break;
+  case SET_MUSIC:
+    s->music_volume += dir;
+    break;
+  case SET_SHAKE:
+    s->screen_shake = !s->screen_shake;
+    break;
+  case SET_SCANLINES:
+    s->scanlines = !s->scanlines;
+    break;
+  case SET_FULLSCREEN:
+    s->fullscreen = !s->fullscreen;
+    break;
+  default:
+    return;
+  }
+  if (s->sfx_volume < 0) {
+    s->sfx_volume = 0;
+  }
+  if (s->sfx_volume > SETTINGS_VOLUME_MAX) {
+    s->sfx_volume = SETTINGS_VOLUME_MAX;
+  }
+  if (s->music_volume < 0) {
+    s->music_volume = 0;
+  }
+  if (s->music_volume > SETTINGS_VOLUME_MAX) {
+    s->music_volume = SETTINGS_VOLUME_MAX;
+  }
+  app_apply_settings(a);
+  app_save_settings(a);
+  assets_play(&a->assets, row == SET_MUSIC ? SFX_BEAT : SFX_UI_MOVE);
+}
+
+static void leave_settings(App *a) {
+  assets_play(&a->assets, SFX_UI_BACK);
+  if (a->settings_from == SCREEN_PLAY) {
+    a->screen = SCREEN_PLAY;
+  } else {
+    a->menu_cursor = MENU_SETTINGS;
+    a->screen = SCREEN_MENU;
+  }
+}
+
+static void update_settings(App *a) {
+  int *cursor = &a->settings_cursor;
+  move_cursor(a, cursor, SET_COUNT);
+
+  if (input_pressed(ACTION_BACK) ||
+      ui_clicked(a, back_button(SETTINGS_PANEL)) ||
+      (*cursor == SET_BACK && input_pressed(ACTION_CONFIRM))) {
+    leave_settings(a);
+    return;
+  }
+
+  if (input_device() == DEVICE_MOUSE) {
+    for (int i = 0; i < SET_BACK; i++) {
+      if (CheckCollisionPointRec(ui_mouse(a), setting_row(i))) {
+        *cursor = i;
+      }
+      if (ui_clicked(a, arrow_rect(i, -1))) {
+        change_setting(a, i, -1);
+      } else if (ui_clicked(a, arrow_rect(i, 1)) ||
+                 (i > SET_MUSIC && ui_clicked(a, setting_row(i)))) {
+        change_setting(a, i, 1);
+      }
+    }
+  }
+
+  if (input_pressed(ACTION_LEFT)) {
+    change_setting(a, *cursor, -1);
+  } else if (input_pressed(ACTION_RIGHT) ||
+             (*cursor > SET_MUSIC && input_pressed(ACTION_CONFIRM))) {
+    change_setting(a, *cursor, 1);
+  }
+}
+
+static void draw_arrow(const App *a, Rectangle r, int dir, bool lit) {
+  bool hover =
+      input_device() == DEVICE_MOUSE && CheckCollisionPointRec(ui_mouse(a), r);
+  Color c = hover ? UI_ACCENT : lit ? UI_INK : (Color){81, 95, 107, 255};
+  ui_arrow(r.x + r.width / 2, r.y + r.height / 2, dir, c);
+}
+
+static void draw_settings(App *a) {
+  const Assets *s = &a->assets;
+  Rectangle p = SETTINGS_PANEL;
+  if (a->settings_from == SCREEN_PLAY) {
+    DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, (Color){4, 4, 16, 160});
+  }
+  ui_header_panel(s, p, "SETTINGS");
+
+  static const char *const LABELS[SET_BACK] = {
+      "Sound effects", "Music", "Screen shake", "Scanlines", "Fullscreen",
+  };
+  const Settings *st = &a->settings;
+  bool toggles[SET_BACK] = {false, false, st->screen_shake, st->scanlines,
+                            st->fullscreen};
+
+  for (int i = 0; i < SET_BACK; i++) {
+    Rectangle r = setting_row(i);
+    bool selected = a->settings_cursor == i;
+    if (selected) {
+      DrawRectangleRec(r, (Color){226, 102, 91, 60});
+      DrawRectangleLinesEx(r, 3.0f, (Color){226, 102, 91, 255});
+    }
+    ui_text(LABELS[i], r.x + 21.0f, r.y + 15.0f, 30,
+            selected ? UI_INK : UI_INK_DIM);
+
+    Rectangle left = arrow_rect(i, -1);
+    Rectangle right = arrow_rect(i, 1);
+    draw_arrow(a, left, -1, selected);
+    draw_arrow(a, right, 1, selected);
+    float mid_x = left.x + left.width + 8.0f;
+    float mid_w = right.x - 8.0f - mid_x;
+    if (i <= SET_MUSIC) {
+      int v = i == SET_SFX ? st->sfx_volume : st->music_volume;
+      ui_bar((Rectangle){mid_x, r.y + 18.0f, mid_w - 54.0f, 24.0f},
+             (float)v / (float)SETTINGS_VOLUME_MAX,
+             i == SET_SFX ? UI_BAR_BLUE : UI_BAR_GREEN);
+      char text[8];
+      snprintf(text, sizeof(text), "%d", v);
+      ui_text_right(text, mid_x + mid_w, r.y + 15.0f, 30, UI_INK);
+    } else {
+      /* The UI pack's green and red buttons, with the word beside them. */
+      bool on = toggles[i];
+      float x = mid_x + mid_w / 2 - 66.0f;
+      ui_icon(s, on ? TEX_TOGGLE_ON : TEX_TOGGLE_OFF, x, r.y + 6.0f, 48.0f);
+      ui_text(on ? "ON" : "OFF", x + 60.0f, r.y + 15.0f, 30,
+              on ? UI_GREEN : UI_RED);
+    }
+  }
+
+  if (ui_button(a, "Back", back_button(p), a->settings_cursor == SET_BACK)) {
+    a->settings_cursor = SET_BACK;
+  }
+
+  static const Prompt PROMPTS[] = {PROMPT_NAVIGATE, PROMPT_ADJUST, PROMPT_BACK};
+  static const char *const HINTS[] = {"Choose", "Change", "Back"};
+  ui_hints(s, PROMPTS, HINTS, 3, UI_WIDTH / 2.0f, 672.0f, 36.0f, UI_WHITE);
+}
+
+/* ---- Dispatch ---- */
+
+void menus_update(App *a) {
+  if (a->screen != SCREEN_SETTINGS || a->settings_from != SCREEN_PLAY) {
+    update_demo(a);
+  }
+  assets_update_hum(&a->assets, false);
+
+  switch (a->screen) {
+  case SCREEN_MENU:
+    update_menu(a);
+    break;
+  case SCREEN_SCORES:
+    update_scores(a);
+    break;
+  case SCREEN_HELP:
+    update_help(a);
+    break;
+  case SCREEN_SETTINGS:
+    update_settings(a);
+    break;
+  case SCREEN_PLAY:
+    break;
+  }
+}
+
+void menus_draw(const App *a) {
+  render_background(a->time);
+  if (a->screen == SCREEN_SETTINGS && a->settings_from == SCREEN_PLAY) {
+    render_world(&a->assets, &a->game, &a->fx, a->time, true);
+  } else {
+    render_world(&a->assets, &a->demo, &a->fx, a->time, false);
+  }
+}
+
+void menus_draw_ui(App *a) {
+  switch (a->screen) {
+  case SCREEN_MENU:
+    draw_menu(a);
+    break;
+  case SCREEN_SCORES:
+    DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, (Color){4, 4, 16, 120});
+    draw_scores(a);
+    break;
+  case SCREEN_HELP:
+    DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, (Color){4, 4, 16, 120});
+    draw_help(a);
+    break;
+  case SCREEN_SETTINGS:
+    if (a->settings_from != SCREEN_PLAY) {
+      DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, (Color){4, 4, 16, 120});
+    }
+    draw_settings(a);
+    break;
+  case SCREEN_PLAY:
+    break;
+  }
+}

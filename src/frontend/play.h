@@ -1,0 +1,24 @@
+#ifndef SPACEINVADERS_PLAY_H
+#define SPACEINVADERS_PLAY_H
+
+#include "app.h"
+
+/* Starts a new game at wave (1 normally). */
+void play_start(App *app, int wave);
+
+void play_update(App *app);
+
+/* The world, on the canvas. */
+void play_draw(const App *app);
+
+/* The HUD and overlays, on the UI layer. */
+void play_draw_ui(App *app);
+
+/* Plays the sounds for the game's last events. */
+void play_sounds(App *app, const Game *game);
+
+/* Controls for a game that plays itself, for the menu backdrop and
+   recordings. */
+GameInput play_autopilot(const Game *game);
+
+#endif
