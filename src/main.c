@@ -318,7 +318,7 @@ static bool parse_args(int argc, char **argv, Options *o) {
 
 #ifdef SPACEINVADERS_CAPTURE
 /* Commands for capture scripts that need the game:
-     screen menu|scores|help|settings  switch screen
+     screen menu|scores|help|settings|controls  switch screen
      play WAVE                          start a game at a wave
      autoplay on|off                    let the computer play
      score N                            set the score
@@ -332,6 +332,7 @@ static bool capture_command(const char *command, const char *args) {
     app.screen = strcmp(args, "scores") == 0     ? SCREEN_SCORES
                  : strcmp(args, "help") == 0     ? SCREEN_HELP
                  : strcmp(args, "settings") == 0 ? SCREEN_SETTINGS
+                 : strcmp(args, "controls") == 0 ? SCREEN_CONTROLS
                                                  : SCREEN_MENU;
     app.settings_from = SCREEN_MENU;
     return true;
@@ -423,6 +424,7 @@ int main(int argc, char **argv) {
   int hz = GetMonitorRefreshRate(GetCurrentMonitor());
   SetTargetFPS(hz > 0 ? hz : 60);
 
+  input_use_settings(&app.settings);
   app.canvas = LoadRenderTexture(VIEW_WIDTH, VIEW_HEIGHT);
   SetTextureFilter(app.canvas.texture, TEXTURE_FILTER_POINT);
   assets_load(&app.assets);

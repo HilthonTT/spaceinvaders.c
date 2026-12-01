@@ -319,7 +319,7 @@ void play_update(App *a) {
       pause_choose(a, click);
     } else if (input_pressed(ACTION_CONFIRM)) {
       pause_choose(a, ps->cursor);
-    } else if (input_pressed(ACTION_BACK) || IsKeyPressed(KEY_P)) {
+    } else if (input_pressed(ACTION_BACK) || input_pressed(ACTION_PAUSE)) {
       assets_play(&a->assets, SFX_UI_BACK);
       open_overlay(a, OVERLAY_NONE);
     }

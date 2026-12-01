@@ -39,6 +39,48 @@ static void test_spaces_and_crlf(void) {
   EXPECT(s.fullscreen);
 }
 
+static void test_keys_round_trip(void) {
+  Settings s = settings_default();
+  settings_bind(&s, BIND_FIRE, 0, 70);
+  settings_bind(&s, BIND_PAUSE, 3, 81);
+  settings_bind(&s, BIND_LEFT, 1, 0);
+
+  char text[512];
+  EXPECT(settings_format(&s, text, sizeof(text)));
+  Settings back = settings_parse(text);
+  EXPECT(memcmp(back.keys, s.keys, sizeof(KeyBindings)) == 0);
+}
+
+static void test_bind_moves_a_key(void) {
+  Settings s = settings_default();
+  int fire = s.keys[BIND_FIRE][0];
+  settings_bind(&s, BIND_PAUSE, 1, fire);
+  EXPECT_EQ(s.keys[BIND_FIRE][0], 0);
+  EXPECT_EQ(s.keys[BIND_PAUSE][1], fire);
+  EXPECT_EQ(settings_binding_for(&s, fire), (int)BIND_PAUSE);
+  EXPECT_EQ(settings_binding_for(&s, 0), -1);
+
+  /* Out of range slots and bindings are ignored. */
+  Settings before = s;
+  settings_bind(&s, BIND_FIRE, SETTINGS_KEYS, 70);
+  settings_bind(&s, BIND_COUNT, 0, 70);
+  EXPECT(memcmp(&before, &s, sizeof(s)) == 0);
+}
+
+static void test_bad_keys_keep_defaults(void) {
+  Settings d = settings_default();
+  Settings s = settings_parse("keys_fire = space\n"
+                              "keys_left = 1 2 3 4 5\n"
+                              "keys_right = 99999\n"
+                              "keys_jump = 32\n");
+  EXPECT(memcmp(s.keys, d.keys, sizeof(KeyBindings)) == 0);
+
+  s = settings_parse("keys_pause =\n");
+  for (int k = 0; k < SETTINGS_KEYS; k++) {
+    EXPECT_EQ(s.keys[BIND_PAUSE][k], 0);
+  }
+}
+
 static void test_small_buffer(void) {
   Settings s = settings_default();
   char text[8];
@@ -49,6 +91,9 @@ int main(void) {
   RUN_TEST(test_round_trip);
   RUN_TEST(test_bad_values_keep_defaults);
   RUN_TEST(test_spaces_and_crlf);
+  RUN_TEST(test_keys_round_trip);
+  RUN_TEST(test_bind_moves_a_key);
+  RUN_TEST(test_bad_keys_keep_defaults);
   RUN_TEST(test_small_buffer);
   return TEST_REPORT();
 }

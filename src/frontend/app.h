@@ -36,6 +36,8 @@ typedef enum {
   SCREEN_SCORES,
   SCREEN_HELP,
   SCREEN_SETTINGS,
+  /* The key bindings, opened from the settings. */
+  SCREEN_CONTROLS,
 } Screen;
 
 typedef enum {
@@ -80,6 +82,11 @@ typedef struct {
   /* The highlighted item on each menu screen. */
   int menu_cursor;
   int settings_cursor;
+  /* The controls screen: the row, the key slot on it, and whether it is
+     waiting for a key to bind there. */
+  int controls_cursor;
+  int controls_slot;
+  bool rebinding;
 
   RenderTexture2D canvas;
   /* Window pixels per canvas pixel, and where the canvas starts. */

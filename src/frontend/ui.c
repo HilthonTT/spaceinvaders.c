@@ -265,60 +265,176 @@ void ui_icon(const Assets *assets, Tex texture, float x, float y, float size) {
                  0.0f, WHITE);
 }
 
-/* Up to two icons per prompt. */
-static int prompt_icons(Prompt prompt, Tex out[2]) {
+/* One key in a prompt: an input prompt icon, or for keys without one, a
+   keycap drawn with the key's name. */
+typedef struct {
+  Tex tex;
+  /* Non-zero for a drawn keycap. */
+  int key;
+} Glyph;
+
+static bool key_icon(int key, Tex *out) {
+  switch (key) {
+  case KEY_SPACE:
+    *out = TEX_KEY_SPACE;
+    return true;
+  case KEY_ESCAPE:
+    *out = TEX_KEY_ESCAPE;
+    return true;
+  case KEY_ENTER:
+    *out = TEX_KEY_ENTER;
+    return true;
+  case KEY_P:
+    *out = TEX_KEY_P;
+    return true;
+  case KEY_Z:
+    *out = TEX_KEY_Z;
+    return true;
+  case KEY_A:
+    *out = TEX_KEY_A;
+    return true;
+  case KEY_D:
+    *out = TEX_KEY_D;
+    return true;
+  case KEY_UP:
+    *out = TEX_KEY_ARROW_UP;
+    return true;
+  case KEY_DOWN:
+    *out = TEX_KEY_ARROW_DOWN;
+    return true;
+  case KEY_LEFT:
+    *out = TEX_KEY_ARROW_LEFT;
+    return true;
+  case KEY_RIGHT:
+    *out = TEX_KEY_ARROW_RIGHT;
+    return true;
+  default:
+    return false;
+  }
+}
+
+static Glyph icon(Tex tex) {
+  return (Glyph){tex, 0};
+}
+
+static Glyph key_glyph(int key) {
+  Tex tex;
+  return key_icon(key, &tex) ? icon(tex) : (Glyph){TEX_KEY_SPACE, key};
+}
+
+/* Up to two glyphs per prompt. Move and fire follow the key bindings. */
+static int prompt_glyphs(Prompt prompt, Glyph out[2]) {
   bool pad = input_device() == DEVICE_GAMEPAD;
   switch (prompt) {
-  case PROMPT_MOVE:
-    out[0] = pad ? TEX_PAD_DPAD_HORIZONTAL : TEX_KEY_ARROWS_HORIZONTAL;
+  case PROMPT_MOVE: {
+    if (pad) {
+      out[0] = icon(TEX_PAD_DPAD_HORIZONTAL);
+      return 1;
+    }
+    int left = input_binding_first(BIND_LEFT);
+    int right = input_binding_first(BIND_RIGHT);
+    if (left == KEY_LEFT && right == KEY_RIGHT) {
+      out[0] = icon(TEX_KEY_ARROWS_HORIZONTAL);
+      return 1;
+    }
+    int n = 0;
+    if (left != 0) {
+      out[n++] = key_glyph(left);
+    }
+    if (right != 0) {
+      out[n++] = key_glyph(right);
+    }
+    return n;
+  }
+  case PROMPT_FIRE: {
+    if (pad) {
+      out[0] = icon(TEX_PAD_A);
+      return 1;
+    }
+    int fire = input_binding_first(BIND_FIRE);
+    if (fire == 0) {
+      return 0;
+    }
+    out[0] = key_glyph(fire);
     return 1;
-  case PROMPT_FIRE:
-    out[0] = pad ? TEX_PAD_A : TEX_KEY_SPACE;
-    return 1;
+  }
   case PROMPT_PAUSE:
-    out[0] = pad ? TEX_PAD_MENU : TEX_KEY_ESCAPE;
+    out[0] = icon(pad ? TEX_PAD_MENU : TEX_KEY_ESCAPE);
     return 1;
   case PROMPT_CONFIRM:
-    out[0] = pad ? TEX_PAD_A : TEX_KEY_ENTER;
+    out[0] = icon(pad ? TEX_PAD_A : TEX_KEY_ENTER);
     return 1;
   case PROMPT_BACK:
-    out[0] = pad ? TEX_PAD_B : TEX_KEY_ESCAPE;
+    out[0] = icon(pad ? TEX_PAD_B : TEX_KEY_ESCAPE);
     return 1;
   case PROMPT_NAVIGATE:
     if (pad) {
-      out[0] = TEX_PAD_DPAD_VERTICAL;
+      out[0] = icon(TEX_PAD_DPAD_VERTICAL);
       return 1;
     }
-    out[0] = TEX_KEY_ARROW_UP;
-    out[1] = TEX_KEY_ARROW_DOWN;
+    out[0] = icon(TEX_KEY_ARROW_UP);
+    out[1] = icon(TEX_KEY_ARROW_DOWN);
     return 2;
   case PROMPT_ADJUST:
     if (pad) {
-      out[0] = TEX_PAD_DPAD_HORIZONTAL;
+      out[0] = icon(TEX_PAD_DPAD_HORIZONTAL);
       return 1;
     }
-    out[0] = TEX_KEY_ARROW_LEFT;
-    out[1] = TEX_KEY_ARROW_RIGHT;
+    out[0] = icon(TEX_KEY_ARROW_LEFT);
+    out[1] = icon(TEX_KEY_ARROW_RIGHT);
     return 2;
   }
   return 0;
 }
 
+/* The icons have a margin of a tenth of their size on each side, which
+   neighbouring icons overlap; keycaps keep the same margin. */
+static float glyph_width(Glyph g, float size) {
+  if (g.key == 0) {
+    return size;
+  }
+  return fmaxf(size, ui_text_width(input_key_name(g.key), 20) + size * 0.5f);
+}
+
+static float glyphs_width(const Glyph *glyphs, int n, float size) {
+  float w = 0.0f;
+  for (int i = 0; i < n; i++) {
+    w += glyph_width(glyphs[i], size) - size * 0.2f;
+  }
+  return n > 0 ? w + size * 0.2f : 0.0f;
+}
+
+static void draw_glyph(const Assets *assets, Glyph g, float x, float y,
+                       float size) {
+  if (g.key == 0) {
+    ui_icon(assets, g.tex, x, y, size);
+    return;
+  }
+  float margin = size * 0.1f;
+  float w = glyph_width(g, size) - 2.0f * margin;
+  Rectangle cap = {floorf(x + margin), floorf(y + margin), w,
+                   size - 2.0f * margin};
+  DrawRectangleRounded(cap, 0.3f, 4, UI_WHITE);
+  ui_text_centered(input_key_name(g.key), cap.x + cap.width / 2,
+                   cap.y + (cap.height - 20.0f) / 2 + 1.0f, 20, UI_BUTTON_INK);
+}
+
 float ui_prompt(const Assets *assets, Prompt prompt, float x, float y,
                 float size) {
-  Tex icons[2];
-  int n = prompt_icons(prompt, icons);
+  Glyph glyphs[2];
+  int n = prompt_glyphs(prompt, glyphs);
+  float at = x;
   for (int i = 0; i < n; i++) {
-    ui_icon(assets, icons[i], x + (float)i * size * 0.8f, y, size);
+    draw_glyph(assets, glyphs[i], at, y, size);
+    at += glyph_width(glyphs[i], size) - size * 0.2f;
   }
-  return n > 0 ? size + (float)(n - 1) * size * 0.8f : 0.0f;
+  return glyphs_width(glyphs, n, size);
 }
 
 float ui_hint_width(Prompt prompt, const char *label, float size) {
-  Tex icons[2];
-  int n = prompt_icons(prompt, icons);
-  float icons_w = size + (float)(n - 1) * size * 0.8f;
-  return icons_w + 6.0f + ui_text_width(label, 20);
+  Glyph glyphs[2];
+  int n = prompt_glyphs(prompt, glyphs);
+  return glyphs_width(glyphs, n, size) + 6.0f + ui_text_width(label, 20);
 }
 
 float ui_hint(const Assets *assets, Prompt prompt, const char *label, float x,
