@@ -207,7 +207,9 @@ bool ui_button(App *app, const char *label, Rectangle rect, bool selected) {
 
   if (lit) {
     /* A pointer at each end, nudging in and out. */
-    float nudge = snap(4.0f * sinf((float)GetTime() * 7.0f) + 4.0f);
+    /* The app's clock, not the wall clock, so recordings come out the
+       same every time. */
+    float nudge = snap(4.0f * sinf(app->time * 7.0f) + 4.0f);
     float cy = r.y + r.height / 2;
     ui_arrow(r.x - 18.0f + nudge, cy, 1, UI_ACCENT);
     ui_arrow(r.x + r.width + 18.0f - nudge, cy, -1, UI_ACCENT);
