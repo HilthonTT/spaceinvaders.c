@@ -60,6 +60,9 @@ typedef struct {
   float overlay_time;
   /* Whether the run ended with the formation landing. */
   bool invaded;
+  /* The wave the run started at, which Restart and Play again keep, so a
+     run started with --wave N stays practice for wave N. */
+  int start_wave;
 } PlayState;
 
 typedef struct {

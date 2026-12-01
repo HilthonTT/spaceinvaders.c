@@ -21,7 +21,7 @@ enum {
 
 enum {
   SET_SFX,
-  SET_MUSIC,
+  SET_BEAT,
   SET_SHAKE,
   SET_SCANLINES,
   SET_FULLSCREEN,
@@ -422,8 +422,8 @@ static void change_setting(App *a, int row, int dir) {
   case SET_SFX:
     s->sfx_volume += dir;
     break;
-  case SET_MUSIC:
-    s->music_volume += dir;
+  case SET_BEAT:
+    s->beat_volume += dir;
     break;
   case SET_SHAKE:
     s->screen_shake = !s->screen_shake;
@@ -443,15 +443,15 @@ static void change_setting(App *a, int row, int dir) {
   if (s->sfx_volume > SETTINGS_VOLUME_MAX) {
     s->sfx_volume = SETTINGS_VOLUME_MAX;
   }
-  if (s->music_volume < 0) {
-    s->music_volume = 0;
+  if (s->beat_volume < 0) {
+    s->beat_volume = 0;
   }
-  if (s->music_volume > SETTINGS_VOLUME_MAX) {
-    s->music_volume = SETTINGS_VOLUME_MAX;
+  if (s->beat_volume > SETTINGS_VOLUME_MAX) {
+    s->beat_volume = SETTINGS_VOLUME_MAX;
   }
   app_apply_settings(a);
   app_save_settings(a);
-  assets_play(&a->assets, row == SET_MUSIC ? SFX_BEAT : SFX_UI_MOVE);
+  assets_play(&a->assets, row == SET_BEAT ? SFX_BEAT : SFX_UI_MOVE);
 }
 
 static void open_controls(App *a) {
@@ -501,7 +501,7 @@ static void update_settings(App *a) {
       if (ui_clicked(a, arrow_rect(i, -1))) {
         change_setting(a, i, -1);
       } else if (ui_clicked(a, arrow_rect(i, 1)) ||
-                 (i > SET_MUSIC && ui_clicked(a, setting_row(i)))) {
+                 (i > SET_BEAT && ui_clicked(a, setting_row(i)))) {
         change_setting(a, i, 1);
       }
     }
@@ -510,7 +510,7 @@ static void update_settings(App *a) {
   if (input_pressed(ACTION_LEFT)) {
     change_setting(a, *cursor, -1);
   } else if (input_pressed(ACTION_RIGHT) ||
-             (*cursor > SET_MUSIC && input_pressed(ACTION_CONFIRM))) {
+             (*cursor > SET_BEAT && input_pressed(ACTION_CONFIRM))) {
     change_setting(a, *cursor, 1);
   }
 }
@@ -531,7 +531,7 @@ static void draw_settings(App *a) {
   ui_header_panel(s, p, "SETTINGS");
 
   static const char *const LABELS[SET_BACK] = {
-      "Sound effects", "Music",      "Screen shake",
+      "Sound effects", "March beat", "Screen shake",
       "Scanlines",     "Fullscreen", "Controls",
   };
   const Settings *st = &a->settings;
@@ -563,8 +563,8 @@ static void draw_settings(App *a) {
     draw_arrow(a, right, 1, selected);
     float mid_x = left.x + left.width + 8.0f;
     float mid_w = right.x - 8.0f - mid_x;
-    if (i <= SET_MUSIC) {
-      int v = i == SET_SFX ? st->sfx_volume : st->music_volume;
+    if (i <= SET_BEAT) {
+      int v = i == SET_SFX ? st->sfx_volume : st->beat_volume;
       ui_bar((Rectangle){mid_x, r.y + 18.0f, mid_w - 54.0f, 24.0f},
              (float)v / (float)SETTINGS_VOLUME_MAX,
              i == SET_SFX ? UI_BAR_BLUE : UI_BAR_GREEN);

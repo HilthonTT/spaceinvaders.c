@@ -120,8 +120,8 @@ void app_save_scores(App *a) {
 void app_apply_settings(App *a) {
   a->assets.sfx_volume =
       (float)a->settings.sfx_volume / (float)SETTINGS_VOLUME_MAX;
-  a->assets.music_volume =
-      (float)a->settings.music_volume / (float)SETTINGS_VOLUME_MAX;
+  a->assets.beat_volume =
+      (float)a->settings.beat_volume / (float)SETTINGS_VOLUME_MAX;
   if (a->settings.fullscreen != IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
     ToggleBorderlessWindowed();
   }

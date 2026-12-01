@@ -6,7 +6,7 @@
 static void test_round_trip(void) {
   Settings s = settings_default();
   s.sfx_volume = 3;
-  s.music_volume = 0;
+  s.beat_volume = 0;
   s.screen_shake = false;
   s.scanlines = false;
   s.fullscreen = true;
@@ -15,7 +15,7 @@ static void test_round_trip(void) {
   EXPECT(settings_format(&s, text, sizeof(text)));
   Settings back = settings_parse(text);
   EXPECT_EQ(back.sfx_volume, 3);
-  EXPECT_EQ(back.music_volume, 0);
+  EXPECT_EQ(back.beat_volume, 0);
   EXPECT(!back.screen_shake);
   EXPECT(!back.scanlines);
   EXPECT(back.fullscreen);
@@ -24,12 +24,12 @@ static void test_round_trip(void) {
 static void test_bad_values_keep_defaults(void) {
   Settings d = settings_default();
   Settings s = settings_parse("sfx_volume = 99\n"
-                              "music_volume = loud\n"
+                              "beat_volume = loud\n"
                               "scanlines = maybe\n"
                               "unknown = 1\n"
                               "no equals sign\n");
   EXPECT_EQ(s.sfx_volume, d.sfx_volume);
-  EXPECT_EQ(s.music_volume, d.music_volume);
+  EXPECT_EQ(s.beat_volume, d.beat_volume);
   EXPECT_EQ(s.scanlines, d.scanlines);
 }
 
@@ -37,6 +37,11 @@ static void test_spaces_and_crlf(void) {
   Settings s = settings_parse("  sfx_volume=2\r\nfullscreen =  true \r\n");
   EXPECT_EQ(s.sfx_volume, 2);
   EXPECT(s.fullscreen);
+}
+
+static void test_old_music_volume_name(void) {
+  Settings s = settings_parse("music_volume = 2\n");
+  EXPECT_EQ(s.beat_volume, 2);
 }
 
 static void test_keys_round_trip(void) {
@@ -91,6 +96,7 @@ int main(void) {
   RUN_TEST(test_round_trip);
   RUN_TEST(test_bad_values_keep_defaults);
   RUN_TEST(test_spaces_and_crlf);
+  RUN_TEST(test_old_music_volume_name);
   RUN_TEST(test_keys_round_trip);
   RUN_TEST(test_bind_moves_a_key);
   RUN_TEST(test_bad_keys_keep_defaults);

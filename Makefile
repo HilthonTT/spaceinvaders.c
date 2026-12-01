@@ -108,7 +108,7 @@ endif
 
 FORMAT_FILES := $(shell find $(SRC_DIR) $(TEST_DIR) tools -name '*.[ch]' 2>/dev/null)
 
-.PHONY: all run test media social-preview site format FORCE format-check tidy install uninstall clean distclean help raylib
+.PHONY: all run test media social-preview social-preview-tool site format FORCE format-check tidy install uninstall clean distclean help raylib
 
 all: $(BIN)
 
@@ -187,15 +187,19 @@ media:
 	done
 
 # Renders the GitHub social preview into docs/ with the game's own renderer.
-# Needs a display.
+# Needs a display; social-preview-tool only builds it, which CI checks.
 SOCIAL_BIN  := $(BUILD_DIR)/social_preview$(EXE)
 SOCIAL_OBJS := $(LIB_OBJS) $(addprefix $(BUILD_DIR)/$(FRONT_DIR)/, \
                  render.o assets.o ui.o input.o fx.o)
 
-social-preview: $(SOCIAL_OBJS) $(RAYLIB_DEP)
-	$(CC) $(filter-out -MMD -MP,$(CPPFLAGS)) -I$(FRONT_DIR) $(RAYLIB_CFLAGS) \
-		$(CFLAGS) $(LDFLAGS) tools/social_preview.c $(SOCIAL_OBJS) \
-		$(RAYLIB_LIBS) $(LDLIBS) -o $(SOCIAL_BIN)
+$(SOCIAL_BIN): tools/social_preview.c $(SOCIAL_OBJS) $(RAYLIB_DEP)
+	$(CC) $(filter-out -MMD -MP,$(CPPFLAGS)) -I$(FRONT_DIR) -I$(GEN_DIR) \
+		$(RAYLIB_CFLAGS) $(CFLAGS) $(LDFLAGS) tools/social_preview.c \
+		$(SOCIAL_OBJS) $(RAYLIB_LIBS) $(LDLIBS) -o $@
+
+social-preview-tool: $(SOCIAL_BIN)
+
+social-preview: $(SOCIAL_BIN)
 	./$(SOCIAL_BIN) docs/social_preview.png
 
 # Assembles the GitHub Pages site in build/site from site/, the sprite and UI
@@ -234,7 +238,7 @@ distclean:
 	rm -rf build
 
 help:
-	@echo "Targets: all run test media social-preview site raylib format format-check tidy install uninstall clean distclean help"
+	@echo "Targets: all run test media social-preview social-preview-tool site raylib format format-check tidy install uninstall clean distclean help"
 	@echo "Variables: BUILD=debug|release|sanitize CC=<compiler> WERROR=1 PREFIX=<path> CAPTURE=1 VERSION=<text>"
 
 -include $(DEPS)

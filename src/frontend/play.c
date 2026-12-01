@@ -22,7 +22,8 @@ static const char NAME_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 void play_start(App *a, int wave) {
   game_init(&a->game, app_seed(a), wave);
   fx_clear(&a->fx);
-  a->play = (PlayState){.overlay = OVERLAY_NONE, .rank = -1};
+  a->play = (PlayState){
+      .overlay = OVERLAY_NONE, .rank = -1, .start_wave = wave < 1 ? 1 : wave};
   a->screen = SCREEN_PLAY;
   play_sounds(a, &a->game);
 }
@@ -253,7 +254,7 @@ static void pause_choose(App *a, int item) {
     open_overlay(a, OVERLAY_NONE);
     break;
   case PAUSE_RESTART:
-    play_start(a, 1);
+    play_start(a, a->play.start_wave);
     break;
   case PAUSE_SETTINGS:
     a->settings_from = SCREEN_PLAY;
@@ -273,7 +274,7 @@ static void over_choose(App *a, int item) {
   assets_play(&a->assets, SFX_UI_SELECT);
   switch (item) {
   case OVER_AGAIN:
-    play_start(a, 1);
+    play_start(a, a->play.start_wave);
     break;
   case OVER_SCORES:
     a->screen = SCREEN_SCORES;

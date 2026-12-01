@@ -231,7 +231,7 @@ void assets_play_pitched(Assets *a, Sfx sfx, float pitch) {
     return;
   }
   bool beat = (sfx >= SFX_BEAT && sfx <= SFX_BEAT_LAST);
-  float volume = (beat ? a->music_volume : a->sfx_volume) * a->gain[sfx];
+  float volume = (beat ? a->beat_volume : a->sfx_volume) * a->gain[sfx];
   if (volume <= 0.0f) {
     return;
   }

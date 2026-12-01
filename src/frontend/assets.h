@@ -95,7 +95,7 @@ typedef struct {
   bool audio;
   /* 0 to 1. */
   float sfx_volume;
-  float music_volume;
+  float beat_volume;
 } Assets;
 
 /* Needs a window; opens the audio device if it can. */

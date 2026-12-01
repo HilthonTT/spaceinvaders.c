@@ -23,7 +23,7 @@ static const char *const BINDING_IDS[BIND_COUNT] = {"left", "right", "fire",
 Settings settings_default(void) {
   return (Settings){
       .sfx_volume = 7,
-      .music_volume = 6,
+      .beat_volume = 6,
       .screen_shake = true,
       .scanlines = true,
       .fullscreen = false,
@@ -156,8 +156,10 @@ static void apply(Settings *s, const char *key, const char *value) {
     }
   } else if (strcmp(key, "sfx_volume") == 0) {
     parse_int(value, 0, SETTINGS_VOLUME_MAX, &s->sfx_volume);
-  } else if (strcmp(key, "music_volume") == 0) {
-    parse_int(value, 0, SETTINGS_VOLUME_MAX, &s->music_volume);
+  } else if (strcmp(key, "beat_volume") == 0 ||
+             /* What older versions called it. */
+             strcmp(key, "music_volume") == 0) {
+    parse_int(value, 0, SETTINGS_VOLUME_MAX, &s->beat_volume);
   } else if (strcmp(key, "screen_shake") == 0) {
     parse_bool(value, &s->screen_shake);
   } else if (strcmp(key, "scanlines") == 0) {
@@ -190,12 +192,12 @@ Settings settings_parse(const char *text) {
 bool settings_format(const Settings *s, char *out, size_t size) {
   int n = snprintf(out, size,
                    "sfx_volume = %d\n"
-                   "music_volume = %d\n"
+                   "beat_volume = %d\n"
                    "screen_shake = %s\n"
                    "scanlines = %s\n"
                    "fullscreen = %s\n"
                    "# keys_ACTION = %d raylib key codes, 0 for none\n",
-                   s->sfx_volume, s->music_volume,
+                   s->sfx_volume, s->beat_volume,
                    s->screen_shake ? "true" : "false",
                    s->scanlines ? "true" : "false",
                    s->fullscreen ? "true" : "false", SETTINGS_KEYS);

@@ -26,9 +26,10 @@ enum {
 typedef int KeyBindings[BIND_COUNT][SETTINGS_KEYS];
 
 typedef struct {
-  /* Sound effects and music, 0 to SETTINGS_VOLUME_MAX. */
+  /* 0 to SETTINGS_VOLUME_MAX. */
   int sfx_volume;
-  int music_volume;
+  /* The four-note beat the formation marches to. */
+  int beat_volume;
   bool screen_shake;
   /* Draws faint scanlines over the screen, like an arcade monitor. */
   bool scanlines;
