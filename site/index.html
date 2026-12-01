@@ -589,17 +589,23 @@
       }
 
       /* The score advance table, as on an arcade attract screen. */
+      /* Both panels stretch to the taller one and share its height between
+         their five rows, so the rows line up side by side. */
       .scoring {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         gap: 24px;
-        align-items: start;
+        align-items: stretch;
       }
       .table {
+        display: flex;
+        flex-direction: column;
         margin: 0;
         padding: 8px 10px;
       }
       .table > div {
+        flex: 1;
+        min-height: 68px;
         display: grid;
         grid-template-columns: 72px 1fr auto;
         gap: 14px;
