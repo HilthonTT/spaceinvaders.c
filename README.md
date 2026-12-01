@@ -96,7 +96,8 @@ src/main.c      window, main loop, saved files and command line
 assets/         sprite sheets, UI tiles, input prompts and sounds,
                 embedded into the program at build time
 tests/          unit tests for everything under src/ except the frontend
-tools/          the capture tool and the scripts that record docs/
+tools/          the capture tool, the scripts that record docs/, and the
+                social preview renderer
 docs/           the screenshots and GIFs in this README
 .github/        the CI workflow
 ```
@@ -112,6 +113,8 @@ make media
 ```
 
 This builds a capture version of the game (`make CAPTURE=1`) and runs each script in [`tools/media/`](tools/media) through it. Scripts press keys on given frames at a fixed 30 frames a second, can let the built-in autopilot play, and save screenshots and GIFs. Games use fixed seeds, so the recordings come out the same every time. It needs a display, and raylib built by `make` rather than a system copy, since it uses the GIF encoder in raylib's sources.
+
+`make social-preview` renders the repository's social preview image, `docs/social_preview.png`, from a moment in the first wave, with the game's own renderer. It needs a display too.
 
 ## Contributing
 
