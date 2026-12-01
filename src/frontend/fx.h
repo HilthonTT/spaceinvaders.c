@@ -71,6 +71,8 @@ typedef struct {
   float boom_timer;
   /* Whether the boss already got angry this fight. */
   bool boss_angry;
+  /* Whether shake is allowed, as passed to the last fx_events. */
+  bool shake_on;
   Rng rng;
 } Fx;
 

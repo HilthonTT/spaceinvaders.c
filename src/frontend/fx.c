@@ -45,7 +45,7 @@ static void burst(Fx *fx, float x, float y, int count, float speed, float life,
 static void popup(Fx *fx, float x, float y, const char *text, Color color) {
   int oldest = 0;
   for (int i = 0; i < POPUPS_MAX; i++) {
-    if (fx->popups[i].time >= POPUP_LENGTH) {
+    if (fx->popups[i].time >= POPUP_LENGTH || fx->popups[i].text[0] == '\0') {
       oldest = i;
       break;
     }
@@ -102,6 +102,7 @@ static Color alien_color(int kind) {
 
 void fx_events(Fx *fx, const Game *g, bool shake) {
   char text[16];
+  fx->shake_on = shake;
   for (int i = 0; i < g->event_count; i++) {
     const GameEvent *e = &g->events[i];
     switch (e->type) {
@@ -231,13 +232,15 @@ void fx_update(Fx *fx, const Game *g, float dt) {
       float y = g->boss.y + rng_range(&fx->rng, -18.0f, 18.0f);
       burst(fx, x, y, 18, 70.0f, 0.6f, P8_ORANGE, P8_YELLOW);
       burst(fx, x, y, 6, 30.0f, 0.8f, P8_GREEN, P8_WHITE_HOT);
-      fx->shake = fmaxf(fx->shake, 3.0f);
+      if (fx->shake_on) {
+        fx->shake = fmaxf(fx->shake, 3.0f);
+      }
     }
     if (g->boss.dying > 1.9f && fx->flash < 0.2f) {
       burst(fx, g->boss.x, g->boss.y, 120, 150.0f, 1.4f, P8_WHITE_HOT,
             P8_GREEN);
       fx->flash = 1.0f;
-      fx->shake = 8.0f;
+      fx->shake = fx->shake_on ? 8.0f : 0.0f;
     }
   }
 }

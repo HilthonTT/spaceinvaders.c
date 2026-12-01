@@ -192,10 +192,8 @@ static void update_name(App *a) {
   PlayState *ps = &a->play;
   int n = (int)strlen(NAME_CHARS);
   char *c = &ps->name[ps->name_pos];
-  int index = (int)(strchr(NAME_CHARS, *c) - NAME_CHARS);
-  if (index < 0 || index >= n) {
-    index = 0;
-  }
+  const char *found = *c != '\0' ? strchr(NAME_CHARS, *c) : NULL;
+  int index = found != NULL ? (int)(found - NAME_CHARS) : 0;
 
   char typed = input_typed();
   if (typed != 0) {
@@ -355,7 +353,8 @@ void play_update(App *a) {
       return;
     }
     /* Pause by itself when the window loses focus. */
-    if (!IsWindowFocused() && !a->autoplay && !a->fixed_seed) {
+    if (!IsWindowFocused() && !a->autoplay && !a->fixed_seed &&
+        a->game.phase != PHASE_GAME_OVER) {
       open_overlay(a, OVERLAY_PAUSE);
       return;
     }

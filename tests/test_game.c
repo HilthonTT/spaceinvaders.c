@@ -306,6 +306,25 @@ static void test_bullets_clash(void) {
   EXPECT(!game.alien_bullets[0].active);
 }
 
+/* Rapid spread fire allows more bullets than the pool holds. Every shot
+   the game reports must be a whole volley of real bullets. */
+static void test_full_bullet_pool_holds_fire(void) {
+  start_playing(&game, 15);
+  clear_bunkers(&game);
+  game.formation.fire_timer = 1e6f;
+  game.player.invulnerable = 1e6f;
+  for (int i = 0; i < frames(2.0f); i++) {
+    game_give_power(&game, POWER_RAPID);
+    game_give_power(&game, POWER_SPREAD);
+    game.player.x = 330.0f;
+    int shots_before = game.shots;
+    game_update(&game, (GameInput){0.0f, true}, DT);
+    int fired = game.shots - shots_before;
+    EXPECT(fired == 0 || fired == 3);
+    EXPECT_EQ(saw_event(&game, EVENT_PLAYER_SHOOT), fired > 0);
+  }
+}
+
 static void test_player_stays_on_field(void) {
   start_playing(&game, 14);
   run(&game, (GameInput){-1.0f, false}, 5.0f);
@@ -345,6 +364,7 @@ int main(void) {
   RUN_TEST(test_powerups);
   RUN_TEST(test_extra_life_from_score);
   RUN_TEST(test_bullets_clash);
+  RUN_TEST(test_full_bullet_pool_holds_fire);
   RUN_TEST(test_player_stays_on_field);
   RUN_TEST(test_same_seed_same_game);
   return TEST_REPORT();

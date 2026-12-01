@@ -63,6 +63,19 @@ static void test_parse_rejects_garbage(void) {
   EXPECT_EQ(t.count, 1);
 }
 
+static void test_parse_reads_line_by_line(void) {
+  HighScores t;
+  /* A blank line must not make the next entry count twice. */
+  EXPECT(highscores_parse(&t, "ABC 100 2\n\nXYZ 50 1\n"));
+  EXPECT_EQ(t.count, 2);
+  /* A line missing its wave must not borrow numbers from the next. */
+  EXPECT(highscores_parse(&t, "ABC 100\n50 1\nXYZ 70 3\n"));
+  EXPECT_EQ(t.count, 1);
+  EXPECT(strcmp(t.entries[0].name, "XYZ") == 0);
+  EXPECT(highscores_parse(&t, "ABC 100 2\r\nXYZ 50 1"));
+  EXPECT_EQ(t.count, 2);
+}
+
 int main(void) {
   RUN_TEST(test_default_table_is_full_and_sorted);
   RUN_TEST(test_rank);
@@ -70,5 +83,6 @@ int main(void) {
   RUN_TEST(test_names_are_cleaned);
   RUN_TEST(test_round_trip);
   RUN_TEST(test_parse_rejects_garbage);
+  RUN_TEST(test_parse_reads_line_by_line);
   return TEST_REPORT();
 }

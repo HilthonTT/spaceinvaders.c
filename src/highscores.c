@@ -75,14 +75,23 @@ bool highscores_parse(HighScores *table, const char *text) {
   const char *line = text;
 
   while (*line != '\0') {
+    /* One line at a time: sscanf on the whole text would skip a blank line
+       and read the next one twice, or take a short line's missing numbers
+       from the line after it. */
+    size_t len = strcspn(line, "\n");
+    char buf[64];
     char name[16];
     int score;
     int wave;
-    if (sscanf(line, " %15s %d %d", name, &score, &wave) == 3 && score > 0 &&
-        wave > 0 && name[0] != '#') {
-      highscores_insert(table, name, score, wave);
+    if (len < sizeof(buf)) {
+      memcpy(buf, line, len);
+      buf[len] = '\0';
+      if (sscanf(buf, " %15s %d %d", name, &score, &wave) == 3 && score > 0 &&
+          wave > 0 && name[0] != '#') {
+        highscores_insert(table, name, score, wave);
+      }
     }
-    line += strcspn(line, "\n");
+    line += len;
     if (*line == '\n') {
       line++;
     }

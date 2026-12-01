@@ -393,13 +393,16 @@ static void fire_player(Game *g) {
   if (spread) {
     max_on_screen *= 3;
   }
-  if (p->cooldown > 0.0f ||
-      active_bullets(g->player_bullets, PLAYER_BULLETS_MAX) >= max_on_screen) {
+  int shots = spread ? 3 : 1;
+  int active = active_bullets(g->player_bullets, PLAYER_BULLETS_MAX);
+  /* Rapid spread fire can outrun the bullet pool. Wait for room for the
+     whole volley rather than firing part of it, or none with a sound. */
+  if (p->cooldown > 0.0f || active >= max_on_screen ||
+      active + shots > PLAYER_BULLETS_MAX) {
     return;
   }
 
   static const float SPREAD_VX[] = {-70.0f, 0.0f, 70.0f};
-  int shots = spread ? 3 : 1;
   for (int i = 0; i < shots; i++) {
     Bullet *b = free_bullet(g->player_bullets, PLAYER_BULLETS_MAX);
     if (b == NULL) {
