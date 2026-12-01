@@ -22,5 +22,6 @@ The first version.
 - Keyboard, mouse and gamepad controls with on-screen prompts.
 - Particles, screen shake, score popups and emote bubbles.
 - A capture build that records the README screenshots and GIFs.
+- A website on GitHub Pages and a social preview image rendered by the game.
 
 [Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/commits/main

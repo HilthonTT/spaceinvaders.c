@@ -1,0 +1,1327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Void Invaders: an arcade shooter in C</title>
+    <meta
+      name="description"
+      content="A fixed-screen arcade shooter written in C11 with raylib: a marching alien formation, a mothership, the Hive Queen boss every fifth wave, eroding bunkers, power-ups and a top-ten high score table."
+    />
+    <!-- Link previews (Discord, Slack, X, ...). Image URLs must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Void Invaders" />
+    <meta property="og:title" content="Void Invaders" />
+    <meta
+      property="og:description"
+      content="A fixed-screen arcade shooter written in C11 with raylib: marching aliens, a mothership, a boss every fifth wave and eroding bunkers."
+    />
+    <meta
+      property="og:url"
+      content="https://hilthontt.github.io/spaceinvaders.c/"
+    />
+    <meta
+      property="og:image"
+      content="https://hilthontt.github.io/spaceinvaders.c/media/social_preview.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="The Void Invaders title and alien score table beside a moment from the first wave."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Void Invaders" />
+    <meta
+      name="twitter:image"
+      content="https://hilthontt.github.io/spaceinvaders.c/media/social_preview.png"
+    />
+    <meta name="theme-color" content="#08081a" />
+    <!-- The crab from assets/sprites/aliens.png, upscaled, as in the game's
+         window icon. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        /* Colours from src/frontend/ui.h, render.c and the menu title */
+        --space-top: #08081a;
+        --space-bottom: #180c2c;
+        --white: #ffffff;
+        --ink: #ecf0fa;
+        --ink-dim: #a8b6d2;
+        --accent: #ffd65c;
+        --cyan: #6ed6ff;
+        --green: #00e436;
+        --green-dark: #00462e;
+        --red: #ff7064;
+        --slate: #515f6b;
+        --well: #0e101e;
+        --shadow: rgba(0, 0, 8, 0.6);
+        /* Pixel scale for sprites and UI tiles. Set --s, not anything
+           derived from it: custom properties resolve where they are
+           declared. */
+        --s: 3;
+        --display: "Silkscreen", ui-monospace, monospace;
+        --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (max-width: 720px) {
+        :root {
+          --s: 2;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--space-bottom);
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(
+            ellipse 60% 40% at 15% 8%,
+            rgba(60, 30, 110, 0.35),
+            transparent
+          ),
+          radial-gradient(
+            ellipse 50% 40% at 85% 30%,
+            rgba(20, 60, 120, 0.3),
+            transparent
+          ),
+          linear-gradient(var(--space-top), var(--space-bottom) 1400px)
+            no-repeat,
+          var(--space-bottom);
+        color: var(--ink);
+        font: 17px/1.6 var(--body);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      /* A fixed starfield of two pixel stars. */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+          radial-gradient(1.5px 1.5px at 20px 30px, #c8d0ff, transparent),
+          radial-gradient(1.5px 1.5px at 140px 90px, #8890b0, transparent),
+          radial-gradient(1.5px 1.5px at 260px 40px, #ffffff, transparent),
+          radial-gradient(1.5px 1.5px at 330px 170px, #8890b0, transparent),
+          radial-gradient(1.5px 1.5px at 90px 210px, #c8d0ff, transparent),
+          radial-gradient(1.5px 1.5px at 210px 260px, #6a7090, transparent);
+        background-size: 380px 300px;
+        opacity: 0.8;
+      }
+      a {
+        color: var(--accent);
+      }
+      img {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 16px;
+      }
+
+      /* ---- Text styles ------------------------------------------------------- */
+      .logo {
+        margin: 0;
+        font-weight: 400;
+        line-height: 1;
+      }
+      .logo .void {
+        display: block;
+        font: 400 clamp(22px, 4.6vw, 42px)/1 var(--display);
+        letter-spacing: 0.6em;
+        margin-right: -0.6em;
+        color: var(--cyan);
+      }
+      .logo .invaders {
+        display: block;
+        margin-top: 14px;
+        font: 400 clamp(46px, 12vw, 120px)/1 var(--display);
+        letter-spacing: 0.02em;
+        color: var(--green);
+        text-shadow: 0.1em 0.1em 0 var(--green-dark);
+      }
+      .tagline {
+        font: 400 clamp(13px, 2.4vw, 19px)/1.4 var(--display);
+        letter-spacing: 0.04em;
+        margin: 22px 0 0;
+        color: var(--ink-dim);
+      }
+      h3 {
+        font: 400 17px/1.3 var(--display);
+        letter-spacing: 0.03em;
+        margin: 0 0 6px;
+        color: var(--white);
+      }
+      .label {
+        font-family: var(--display);
+        letter-spacing: 0.08em;
+      }
+
+      /* ---- Kenney UI pieces -------------------------------------------------- */
+      /* Section titles on the UI pack's ribbon, as on the game's panels. */
+      h2 {
+        display: flex;
+        justify-content: center;
+        margin: 0 0 32px;
+      }
+      h2 span {
+        display: inline-block;
+        min-height: calc(16px * var(--s));
+        padding: calc(4.4px * var(--s)) calc(20px * var(--s))
+          calc(4.6px * var(--s));
+        background:
+          url(assets/ui/ribbon_left.png) left top / calc(16px * var(--s))
+            100% no-repeat,
+          url(assets/ui/ribbon_right.png) right top / calc(16px * var(--s))
+            100% no-repeat,
+          url(assets/ui/ribbon_middle.png) calc(16px * var(--s)) top /
+            calc(100% - 32px * var(--s)) 100% no-repeat;
+        image-rendering: pixelated;
+        font: 400 clamp(15px, 2.6vw, 22px)/1.25 var(--display);
+        letter-spacing: 0.05em;
+        color: var(--white);
+        text-shadow: 2px 2px 0 rgba(10, 12, 30, 0.6);
+        filter: drop-shadow(0 calc(2px * var(--s)) 0 var(--shadow));
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 60px;
+        border-style: solid;
+        border-width: 18px 12px;
+        border-image: url(assets/ui/button.png) 6 4 fill / 18px 12px stretch;
+        image-rendering: pixelated;
+        padding: 0 18px;
+        font: 400 18px/1 var(--display);
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        color: #22263a;
+        filter: drop-shadow(0 4px 0 var(--shadow));
+        transition: transform 0.08s;
+      }
+      .btn.lit {
+        border-image-source: url(assets/ui/button_lit.png);
+        color: var(--white);
+        text-shadow: 2px 2px 0 rgba(10, 12, 30, 0.5);
+      }
+      .btn:hover {
+        border-image-source: url(assets/ui/button_lit.png);
+        color: var(--white);
+      }
+      .btn:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 6px;
+      }
+      .btn:active {
+        transform: translateY(3px);
+        filter: none;
+      }
+
+      /* The game's panel: a slate frame around a dark well. */
+      .panel {
+        border-style: solid;
+        border-width: calc(6px * var(--s));
+        border-image: url(assets/ui/panel.png) 6 fill /
+          calc(6px * var(--s)) stretch;
+        image-rendering: pixelated;
+        filter: drop-shadow(calc(2px * var(--s)) calc(3px * var(--s)) 0
+              var(--shadow));
+      }
+      .panel > * {
+        image-rendering: auto;
+      }
+      .panel .pixel {
+        image-rendering: pixelated;
+      }
+
+      .key {
+        width: 36px;
+        height: 36px;
+        display: inline-block;
+        vertical-align: middle;
+      }
+
+      /* ---- Sprites ----------------------------------------------------------- */
+      /* aliens.png: every alien kind has rows of eight 32x16 frames with the
+         alien in the middle 16 pixels (src/frontend/render.c). */
+      .alien,
+      .ufo,
+      .shot {
+        display: block;
+        background: url(assets/sprites/aliens.png) no-repeat;
+        background-size: calc(256px * var(--s)) calc(256px * var(--s));
+        image-rendering: pixelated;
+      }
+      .alien {
+        width: calc(16px * var(--s));
+        height: calc(16px * var(--s));
+        background-position: calc((-8px - var(--f, 0) * 32px) * var(--s))
+          calc(var(--row) * -1px * var(--s));
+      }
+      /* Idle rows. */
+      .dart {
+        --row: 64;
+      }
+      .crab {
+        --row: 128;
+      }
+      .brute {
+        --row: 192;
+      }
+      .ufo {
+        width: calc(64px * var(--s));
+        height: calc(16px * var(--s));
+        background-position: 0 0;
+      }
+      .shot {
+        width: calc(16px * var(--s));
+        height: calc(16px * var(--s));
+        background-position: 0 calc(-240px * var(--s));
+      }
+      /* invaders.png, the PICO-8 sheet: 8x8 cells on opaque black, which
+         "lighten" drops against the dark page. */
+      .inv {
+        display: block;
+        width: calc(var(--w, 8) * 1px * var(--s) * var(--z, 2));
+        height: calc(var(--h, 8) * 1px * var(--s) * var(--z, 2));
+        background: url(assets/sprites/invaders.png) no-repeat;
+        background-size: calc(128px * var(--s) * var(--z, 2))
+          calc(128px * var(--s) * var(--z, 2));
+        background-position: calc(var(--x) * -1px * var(--s) * var(--z, 2))
+          calc(var(--y) * -1px * var(--s) * var(--z, 2));
+        image-rendering: pixelated;
+        mix-blend-mode: lighten;
+      }
+      .ship {
+        --x: 8;
+        --y: 0;
+      }
+      .p-rapid {
+        --x: 24;
+        --y: 56;
+      }
+      .p-spread {
+        --x: 24;
+        --y: 40;
+      }
+      .p-shield {
+        --x: 24;
+        --y: 48;
+      }
+      .p-life {
+        --x: 32;
+        --y: 56;
+      }
+      .queen {
+        --x: 40;
+        --y: 40;
+        --w: 32;
+        --h: 24;
+        --z: 1;
+      }
+      @keyframes idle {
+        from {
+          background-position-x: calc(-8px * var(--s));
+        }
+        to {
+          background-position-x: calc(-264px * var(--s));
+        }
+      }
+      @keyframes ufo-spin {
+        to {
+          background-position-x: calc(-256px * var(--s));
+        }
+      }
+      @keyframes shot-spin {
+        to {
+          background-position-x: calc(-64px * var(--s));
+        }
+      }
+
+      /* ---- Hero -------------------------------------------------------------- */
+      .hero {
+        text-align: center;
+        padding-block: 64px 48px;
+      }
+      /* A slice of the playfield in game pixels, scaled by --s. */
+      .scene {
+        position: relative;
+        width: calc(128px * var(--s));
+        height: calc(104px * var(--s));
+        margin: 36px auto 40px;
+        overflow: hidden;
+      }
+      .scene > * {
+        position: absolute;
+      }
+      .scene .sky-ufo {
+        top: 0;
+        left: 0;
+        width: 100%;
+        animation: fly 11s linear infinite;
+      }
+      .scene .sky-ufo .ufo {
+        animation: ufo-spin 0.5s steps(4) infinite;
+      }
+      @keyframes fly {
+        0% {
+          transform: translateX(calc(-64px * var(--s)));
+        }
+        70%,
+        100% {
+          transform: translateX(calc(128px * var(--s)));
+        }
+      }
+      .formation {
+        top: calc(20px * var(--s));
+        left: calc(18px * var(--s));
+        display: grid;
+        grid-template-columns: repeat(5, calc(18px * var(--s)));
+        row-gap: calc(1px * var(--s));
+        animation: march 3.2s steps(1) infinite;
+      }
+      .formation .alien {
+        animation: idle 1.3s steps(8) infinite;
+      }
+      /* Three pixel steps right, then back, like the real march. */
+      @keyframes march {
+        0% {
+          transform: translateX(0);
+        }
+        12.5% {
+          transform: translateX(calc(3px * var(--s)));
+        }
+        25% {
+          transform: translateX(calc(6px * var(--s)));
+        }
+        37.5% {
+          transform: translateX(calc(9px * var(--s)));
+        }
+        50% {
+          transform: translateX(calc(12px * var(--s)));
+        }
+        62.5% {
+          transform: translateX(calc(9px * var(--s)));
+        }
+        75% {
+          transform: translateX(calc(6px * var(--s)));
+        }
+        87.5% {
+          transform: translateX(calc(3px * var(--s)));
+        }
+      }
+      /* The bunker's arch from build_bunkers in src/game.c, in a 16x10 box. */
+      .bunker {
+        top: calc(74px * var(--s));
+        width: calc(16px * var(--s));
+        height: calc(10px * var(--s));
+        background: linear-gradient(
+          #78ff8c 0 15%,
+          #00e436 15% 50%,
+          #00be46 50%
+        );
+        clip-path: polygon(
+          0 25%,
+          15% 0,
+          85% 0,
+          100% 25%,
+          100% 100%,
+          72% 100%,
+          72% 70%,
+          28% 70%,
+          28% 100%,
+          0 100%
+        );
+      }
+      /* Moved with left, not transform: a transform would isolate the ship
+         and stop its black background blending away. */
+      .player {
+        top: calc(87px * var(--s));
+        left: calc(20px * var(--s));
+        width: calc(16px * var(--s));
+        animation: patrol 6s ease-in-out infinite alternate;
+      }
+      .player .shot {
+        position: absolute;
+        left: 0;
+        top: calc(-6px * var(--s));
+        animation:
+          fire 0.9s linear infinite,
+          shot-spin 0.33s steps(4) infinite;
+      }
+      @keyframes patrol {
+        from {
+          left: calc(20px * var(--s));
+        }
+        to {
+          left: calc(92px * var(--s));
+        }
+      }
+      @keyframes fire {
+        0% {
+          transform: translateY(0);
+          opacity: 1;
+        }
+        70% {
+          transform: translateY(calc(-50px * var(--s)));
+          opacity: 1;
+        }
+        71%,
+        100% {
+          transform: translateY(calc(-50px * var(--s)));
+          opacity: 0;
+        }
+      }
+      .scene .ground {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(1px * var(--s));
+        background: var(--green);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .scene *,
+        .scene .sky-ufo {
+          animation: none !important;
+        }
+        .scene .sky-ufo {
+          transform: translateX(calc(32px * var(--s)));
+        }
+        .player {
+          left: calc(56px * var(--s));
+        }
+        .player .shot {
+          display: none;
+        }
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 18px;
+        justify-content: center;
+      }
+      .meta {
+        margin-top: 26px;
+        font-size: 12px;
+        color: var(--ink-dim);
+      }
+
+      /* ---- Sections ---------------------------------------------------------- */
+      section.wrap {
+        padding-block: 40px 56px;
+      }
+      .shot-frame {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      .shot-frame img,
+      .demo img {
+        width: 100%;
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 22px;
+      }
+      .feature {
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 10px 14px;
+        align-items: center;
+        padding: 6px 6px 8px;
+      }
+      /* Icons sit in a 48px box. Size sprites with a local --s: the boxes
+         are calc()s resolved on the element itself. */
+      .feature .icon {
+        display: flex;
+        width: 48px;
+        height: 48px;
+        align-items: center;
+        justify-content: center;
+      }
+      .feature .icon > * {
+        --s: 3;
+      }
+      .feature .icon .inv {
+        --z: 1.5;
+        --s: 2;
+      }
+      .feature .icon .ufo {
+        --s: 1;
+      }
+      .feature .icon .inv.queen {
+        --z: 1;
+        --s: 1.5;
+      }
+      .feature .icon .bunker {
+        position: static;
+        --s: 3;
+      }
+      .feature p {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--ink-dim);
+      }
+
+      /* The score advance table, as on an arcade attract screen. */
+      .scoring {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 24px;
+        align-items: start;
+      }
+      .table {
+        margin: 0;
+        padding: 8px 10px;
+      }
+      .table > div {
+        display: grid;
+        grid-template-columns: 72px 1fr auto;
+        gap: 14px;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 2px solid rgba(81, 95, 107, 0.5);
+      }
+      .table > div:last-child {
+        border-bottom: 0;
+      }
+      .table dt {
+        display: flex;
+        justify-content: center;
+      }
+      .table dt > * {
+        --s: 3;
+      }
+      .table dt .ufo {
+        --s: 1.1;
+      }
+      .table dt .inv {
+        --s: 2;
+        --z: 1.5;
+      }
+      .table dt .inv.queen {
+        --s: 1.4;
+        --z: 1;
+      }
+      .table dd {
+        margin: 0;
+      }
+      .table .name {
+        font: 400 16px/1.2 var(--display);
+        color: var(--white);
+      }
+      .table .what {
+        font-size: 14px;
+        color: var(--ink-dim);
+      }
+      .table .pts {
+        font: 400 17px/1 var(--display);
+        color: var(--accent);
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .demos,
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 26px;
+      }
+      .demo h3 {
+        margin: 14px 4px 4px;
+      }
+      .demo p {
+        margin: 0 4px 4px;
+        font-size: 15px;
+        color: var(--ink-dim);
+      }
+
+      .start {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 26px;
+        align-items: start;
+      }
+      pre {
+        margin: 0;
+        padding: 20px 22px;
+        overflow-x: auto;
+        background: var(--well);
+        border: 3px solid var(--slate);
+        box-shadow: 6px 9px 0 var(--shadow);
+        font: 14px/1.7 var(--mono);
+        color: #e6ebf7;
+      }
+      pre .c {
+        color: #8ca2be;
+      }
+      .start p {
+        margin: 0 0 14px;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.92em;
+      }
+      :not(pre) > code {
+        background: rgba(110, 214, 255, 0.12);
+        padding: 1px 6px;
+        border-radius: 3px;
+      }
+
+      .controls dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0 24px;
+        margin: 0;
+        padding: 2px 10px;
+      }
+      .controls dt,
+      .controls dd {
+        padding: 12px 0;
+        border-bottom: 2px solid rgba(81, 95, 107, 0.5);
+        margin: 0;
+      }
+      .controls dt {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        align-items: center;
+      }
+      .controls dt .or {
+        font: 400 12px var(--display);
+        color: var(--ink-dim);
+        margin: 0 4px;
+      }
+      .controls dd {
+        align-self: center;
+        font-size: 15px;
+      }
+      .controls dl > :nth-last-child(-n + 2) {
+        border-bottom: 0;
+      }
+      .tag {
+        display: inline-block;
+        padding: 3px 8px;
+        border: 2px solid var(--slate);
+        background: #1a1c2e;
+        font: 400 12px/1.3 var(--display);
+        color: var(--ink);
+      }
+      @media (max-width: 640px) {
+        .controls dl {
+          grid-template-columns: 1fr;
+        }
+        .controls dt {
+          border-bottom: 0;
+          padding-bottom: 4px;
+        }
+        .controls dd {
+          padding-top: 0;
+        }
+      }
+
+      /* ---- Download (shown once a release exists) ---------------------------- */
+      #download[hidden],
+      .download[hidden] {
+        display: none;
+      }
+      .downloads {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 22px;
+      }
+      .download {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 8px 8px;
+        text-align: center;
+      }
+      .download .file {
+        margin: 0 0 12px;
+        font-size: 14px;
+        color: var(--ink-dim);
+      }
+      .download .btn {
+        width: 100%;
+        max-width: 240px;
+      }
+      .download .yours {
+        visibility: hidden;
+        font: 400 11px/1.2 var(--display);
+        letter-spacing: 0.08em;
+        color: var(--green);
+      }
+      .download.is-yours .yours {
+        visibility: visible;
+      }
+      .download-note {
+        margin: 26px auto 0;
+        max-width: 760px;
+        text-align: center;
+        font-size: 15px;
+        color: var(--ink-dim);
+      }
+      .download-note .label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        color: var(--accent);
+      }
+
+      footer.wrap {
+        padding-block: 40px 56px;
+        text-align: center;
+        font-size: 14px;
+        color: var(--ink-dim);
+      }
+      footer .label {
+        font-size: 13px;
+        display: block;
+        margin-bottom: 8px;
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero wrap">
+      <h1 class="logo">
+        <span class="void">VOID</span>
+        <span class="invaders">INVADERS</span>
+      </h1>
+      <p class="tagline">Hold the line. Save the last bunkers.</p>
+
+      <div class="scene" aria-hidden="true">
+        <div class="sky-ufo"><span class="ufo"></span></div>
+        <div class="formation">
+          <span class="alien dart"></span><span class="alien dart"></span
+          ><span class="alien dart"></span><span class="alien dart"></span
+          ><span class="alien dart"></span>
+          <span class="alien crab"></span><span class="alien crab"></span
+          ><span class="alien crab"></span><span class="alien crab"></span
+          ><span class="alien crab"></span>
+          <span class="alien brute"></span><span class="alien brute"></span
+          ><span class="alien brute"></span><span class="alien brute"></span
+          ><span class="alien brute"></span>
+        </div>
+        <span class="bunker" style="left: calc(14px * var(--s))"></span>
+        <span class="bunker" style="left: calc(56px * var(--s))"></span>
+        <span class="bunker" style="left: calc(98px * var(--s))"></span>
+        <div class="player">
+          <span class="shot"></span>
+          <span class="inv ship"></span>
+        </div>
+        <span class="ground"></span>
+      </div>
+
+      <div class="actions">
+        <a class="btn lit" href="https://github.com/HilthonTT/spaceinvaders.c"
+          >GET THE SOURCE</a
+        >
+        <a class="btn" href="#build">BUILD IT</a>
+        <a class="btn" href="#controls">HOW TO PLAY</a>
+      </div>
+      <p class="meta label">
+        WINDOWS &middot; MACOS &middot; LINUX &middot; C11 &middot; RAYLIB 5.5
+        &middot; MIT LICENSE
+      </p>
+    </header>
+
+    <main>
+      <section class="wrap">
+        <div class="panel shot-frame">
+          <img
+            class="pixel"
+            src="media/gameplay.gif"
+            width="768"
+            height="480"
+            alt="The built-in autopilot playing the first wave: the ship weaves under the marching formation, shooting aliens and dodging their shots behind the bunkers."
+          />
+        </div>
+      </section>
+
+      <section class="wrap" id="download" hidden>
+        <h2><span>DOWNLOAD</span></h2>
+        <!-- Hidden until the script below finds a release; it then links the
+             archives themselves, which are named after the version. -->
+        <div class="downloads">
+          <div class="panel download" data-asset="windows">
+            <span class="yours">YOUR SYSTEM</span>
+            <h3>WINDOWS</h3>
+            <p class="file">64-bit &middot; <span class="kind">.zip</span></p>
+            <a
+              class="btn"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              >DOWNLOAD</a
+            >
+          </div>
+          <div class="panel download" data-asset="macos">
+            <span class="yours">YOUR SYSTEM</span>
+            <h3>MACOS</h3>
+            <p class="file">
+              Apple Silicon &middot; <span class="kind">.tar.gz</span>
+            </p>
+            <a
+              class="btn"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              >DOWNLOAD</a
+            >
+          </div>
+          <div class="panel download" data-asset="linux">
+            <span class="yours">YOUR SYSTEM</span>
+            <h3>LINUX</h3>
+            <p class="file">64-bit &middot; <span class="kind">.tar.gz</span></p>
+            <a
+              class="btn"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              >DOWNLOAD</a
+            >
+          </div>
+        </div>
+        <p class="download-note">
+          <span class="label" id="release-name">LATEST RELEASE</span>
+          Unpack it and run <code>spaceinvaders</code>
+          (<code>spaceinvaders.exe</code> on Windows); nothing to install. The
+          builds aren't code-signed, so Windows SmartScreen and macOS
+          Gatekeeper warn the first time, or
+          <a href="#build">build it yourself</a>.
+        </p>
+      </section>
+
+      <section class="wrap">
+        <h2><span>WHAT'S INSIDE</span></h2>
+        <div class="features">
+          <div class="panel feature">
+            <span class="icon"><span class="alien crab"></span></span>
+            <h3>A FORMATION THAT MARCHES</h3>
+            <p>
+              It speeds up as it thins out, drops a row at every edge, and wins
+              the moment it lands.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="alien dart"></span></span>
+            <h3>THREE KINDS OF ALIEN</h3>
+            <p>
+              Darts fire zigzag bolts, crabs fast plasma, brutes heavy shots
+              that bite deep into the bunkers.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="inv queen"></span></span>
+            <h3>THE HIVE QUEEN</h3>
+            <p>
+              A boss every fifth wave, weaving faster and firing harder as she
+              takes damage.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="ufo"></span></span>
+            <h3>THE MOTHERSHIP</h3>
+            <p>
+              Drifts over now and then for 50 to 300 points, and always drops a
+              power-up.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="bunker"></span></span>
+            <h3>BUNKERS THAT ERODE</h3>
+            <p>
+              Chipped pixel by pixel by your shots, theirs, and the aliens
+              marching through them.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="inv p-spread"></span></span>
+            <h3>FOUR FORMATIONS</h3>
+            <p>
+              Block, chevron, fortress and checker, each wave starting lower
+              and firing faster than the last.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="inv p-life"></span></span>
+            <h3>HALL OF FAME</h3>
+            <p>
+              A top-ten high score table with arcade-style initials, saved
+              between runs.
+            </p>
+          </div>
+          <div class="panel feature">
+            <span class="icon"><span class="inv ship"></span></span>
+            <h3>ONE FILE TO RUN</h3>
+            <p>
+              Plain C11 and raylib. All the art and sound are built into the
+              program, and the march beat is synthesized.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2><span>SCORE TABLE</span></h2>
+        <div class="scoring">
+          <dl class="panel table">
+            <div>
+              <dt><span class="ufo"></span></dt>
+              <dd>
+                <div class="name">MOTHERSHIP</div>
+                <div class="what">Always drops a power-up</div>
+              </dd>
+              <dd class="pts">50-300</dd>
+            </div>
+            <div>
+              <dt><span class="alien dart"></span></dt>
+              <dd>
+                <div class="name">DART</div>
+                <div class="what">Zigzag bolts</div>
+              </dd>
+              <dd class="pts">30</dd>
+            </div>
+            <div>
+              <dt><span class="alien crab"></span></dt>
+              <dd>
+                <div class="name">CRAB</div>
+                <div class="what">Fast plasma</div>
+              </dd>
+              <dd class="pts">20</dd>
+            </div>
+            <div>
+              <dt><span class="alien brute"></span></dt>
+              <dd>
+                <div class="name">BRUTE</div>
+                <div class="what">Heavy plasma</div>
+              </dd>
+              <dd class="pts">10</dd>
+            </div>
+            <div>
+              <dt><span class="inv queen"></span></dt>
+              <dd>
+                <div class="name">HIVE QUEEN</div>
+                <div class="what">10 a hit, 1000 &times; bosses beaten</div>
+              </dd>
+              <dd class="pts">1000+</dd>
+            </div>
+          </dl>
+          <dl class="panel table">
+            <div>
+              <dt><span class="inv p-rapid"></span></dt>
+              <dd>
+                <div class="name">RAPID FIRE</div>
+                <div class="what">Fire much faster, for 8 seconds</div>
+              </dd>
+              <dd class="pts"></dd>
+            </div>
+            <div>
+              <dt><span class="inv p-spread"></span></dt>
+              <dd>
+                <div class="name">SPREAD SHOT</div>
+                <div class="what">Three shots at once, for 8 seconds</div>
+              </dd>
+              <dd class="pts"></dd>
+            </div>
+            <div>
+              <dt><span class="inv p-shield"></span></dt>
+              <dd>
+                <div class="name">SHIELD</div>
+                <div class="what">Blocks one hit, for up to 15 seconds</div>
+              </dd>
+              <dd class="pts"></dd>
+            </div>
+            <div>
+              <dt><span class="inv p-life"></span></dt>
+              <dd>
+                <div class="name">EXTRA SHIP</div>
+                <div class="what">500 points if you already have six</div>
+              </dd>
+              <dd class="pts">1UP</dd>
+            </div>
+            <div>
+              <dt><span class="inv ship"></span></dt>
+              <dd>
+                <div class="name">EVERY 5000</div>
+                <div class="what">Another ship, and 100 &times; wave for each clear</div>
+              </dd>
+              <dd class="pts">1UP</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2><span>SEE IT MOVE</span></h2>
+        <div class="demos">
+          <div class="panel demo">
+            <img
+              class="pixel"
+              src="media/boss.gif"
+              width="768"
+              height="480"
+              loading="lazy"
+              alt="The Hive Queen boss on wave 5 weaving across the screen and firing fans of shots while the shielded ship returns fire."
+            />
+            <h3>THE HIVE QUEEN</h3>
+            <p>Every fifth wave. She gets angrier as she weakens.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/screenshot.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="Wave 3, the fortress formation, with a thinned-out alien grid above eroded bunkers."
+            />
+            <h3>WAVE 3</h3>
+            <p>The fortress formation, with a hard core.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2><span>MENUS</span></h2>
+        <div class="gallery">
+          <div class="panel demo">
+            <img
+              src="media/menu.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The main menu over a game that plays itself."
+            />
+            <h3>MAIN MENU</h3>
+            <p>Over a game that plays itself.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/help.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The how to play screen: controls, enemies with their points, and power-ups."
+            />
+            <h3>HOW TO PLAY</h3>
+            <p>Controls, enemies and power-ups on one page.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/high_score_entry.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="Entering three initials for a new high score."
+            />
+            <h3>NEW HIGH SCORE</h3>
+            <p>Three letters, typed or picked with up and down.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/game_over.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The game over summary: score, wave, aliens destroyed, hits out of shots and time."
+            />
+            <h3>GAME OVER</h3>
+            <p>Score, wave reached, hits out of shots and time.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/high_scores.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The top-ten high score table with the newest entry highlighted."
+            />
+            <h3>HIGH SCORES</h3>
+            <p>The top ten, saved between runs.</p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/settings.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The settings screen: sound and music volume, screen shake, scanlines and fullscreen."
+            />
+            <h3>SETTINGS</h3>
+            <p>Volume, music, shake, scanlines and fullscreen.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap" id="build">
+        <h2><span>BUILD &amp; PLAY</span></h2>
+        <div class="start">
+          <div>
+            <p>
+              You need a C11 compiler, GNU Make, <code>curl</code> and
+              <code>tar</code>. If raylib 5.5 isn't installed,
+              <code>make</code> downloads and builds it for you.
+            </p>
+            <p>
+              On Debian or Ubuntu, install the X11 and OpenGL headers first:
+            </p>
+            <pre>
+sudo apt install libx11-dev libxrandr-dev \
+  libxinerama-dev libxcursor-dev libxi-dev \
+  libgl1-mesa-dev</pre
+            >
+            <p style="margin-top: 14px">
+              On Windows, build from an MSYS2 MINGW64 shell with
+              <code>make</code> and <code>mingw-w64-x86_64-gcc</code>
+              installed.
+            </p>
+          </div>
+          <pre><span class="c"># get the code</span>
+git clone https://github.com/HilthonTT/spaceinvaders.c
+cd spaceinvaders.c
+
+<span class="c"># build and run</span>
+make run
+
+<span class="c"># optimized build</span>
+make BUILD=release
+
+<span class="c"># jump straight to the first boss</span>
+./build/release/spaceinvaders --wave 5</pre>
+        </div>
+      </section>
+
+      <section class="wrap" id="controls">
+        <h2><span>CONTROLS</span></h2>
+        <div class="panel controls">
+          <dl>
+            <dt>
+              <img class="key" src="assets/prompts/key_arrows_horizontal.png" alt="Left and right arrows" />
+              <img class="key" src="assets/prompts/key_a.png" alt="A" />
+              <img class="key" src="assets/prompts/key_d.png" alt="D" />
+              <span class="or">OR</span>
+              <img class="key" src="assets/prompts/pad_dpad_horizontal.png" alt="D-pad left and right" />
+            </dt>
+            <dd>Move (the left stick works too)</dd>
+            <dt>
+              <img class="key" src="assets/prompts/key_space.png" alt="Space" />
+              <img class="key" src="assets/prompts/key_z.png" alt="Z" />
+              <span class="tag">J</span>
+              <img class="key" src="assets/prompts/key_arrow_up.png" alt="Up arrow" />
+              <span class="or">OR</span>
+              <img class="key" src="assets/prompts/pad_a.png" alt="Gamepad A" />
+            </dt>
+            <dd>Fire; hold to keep firing (X and the right trigger too)</dd>
+            <dt>
+              <img class="key" src="assets/prompts/key_escape.png" alt="Escape" />
+              <img class="key" src="assets/prompts/key_p.png" alt="P" />
+              <span class="or">OR</span>
+              <img class="key" src="assets/prompts/pad_menu.png" alt="Gamepad Start" />
+            </dt>
+            <dd>Pause; the game also pauses when its window loses focus</dd>
+            <dt><span class="tag">F11</span><span class="tag">ALT+ENTER</span></dt>
+            <dd>Toggle fullscreen</dd>
+            <dt>
+              <img class="key" src="assets/prompts/key_arrow_up.png" alt="Up arrow" />
+              <img class="key" src="assets/prompts/key_arrow_down.png" alt="Down arrow" />
+              <img class="key" src="assets/prompts/key_enter.png" alt="Enter" />
+            </dt>
+            <dd>Menus, which work with the mouse and a gamepad too</dd>
+          </dl>
+        </div>
+        <p style="text-align: center; color: var(--ink-dim); margin-top: 26px">
+          Clear every alien to finish a wave. You start with three ships and the
+          game ends with your last one, or at once if the formation lands.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <span class="label">ART &amp; SOUND</span>
+      Alien, ship, boss and power-up sprites supplied with the project (see
+      <a
+        href="https://github.com/HilthonTT/spaceinvaders.c/blob/main/assets/sprites/CREDITS.txt"
+        >CREDITS.txt</a
+      >). UI, input prompts, cursors, emotes and sounds by
+      <a href="https://kenney.nl">Kenney</a> (CC0). Code under the
+      <a href="https://github.com/HilthonTT/spaceinvaders.c/blob/main/LICENSE"
+        >MIT license</a
+      >.
+    </footer>
+    <script>
+      (function () {
+        var section = document.getElementById("download");
+        var cards = section.querySelectorAll(".download");
+
+        // Mark the visitor's system, when it is one of the three.
+        var ua = navigator.userAgent;
+        var os = /Windows/.test(ua)
+          ? "windows"
+          : /Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)
+            ? "macos"
+            : /Linux|X11/.test(ua) && !/Android/.test(ua)
+              ? "linux"
+              : null;
+
+        // The download section only shows once there is a release with
+        // archives in it; until then the page points at building it.
+        fetch(
+          "https://api.github.com/repos/HilthonTT/spaceinvaders.c/releases/latest",
+        )
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .then(function (release) {
+            if (!release || !release.assets || !release.assets.length) {
+              return;
+            }
+            document.getElementById("release-name").textContent =
+              "LATEST RELEASE: " + release.tag_name.toUpperCase();
+            var found = false;
+            cards.forEach(function (card) {
+              var asset = release.assets.find(function (a) {
+                return a.name.indexOf(card.dataset.asset) !== -1;
+              });
+              if (!asset) {
+                card.hidden = true;
+                return;
+              }
+              found = true;
+              card.querySelector(".btn").href = asset.browser_download_url;
+              var mb = (asset.size / 1048576).toFixed(1);
+              var ext = asset.name.endsWith(".zip") ? ".zip" : ".tar.gz";
+              card.querySelector(".kind").textContent =
+                ext + " · " + mb + " MB";
+              if (os && card.dataset.asset === os) {
+                card.classList.add("is-yours");
+              }
+            });
+            section.hidden = !found;
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
+</html>

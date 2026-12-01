@@ -2,6 +2,8 @@
 
 **Void Invaders**, a fixed-screen arcade shooter written in C11 with [raylib](https://www.raylib.com/).
 
+**Website:** <https://hilthontt.github.io/spaceinvaders.c/>
+
 ![The first wave, played by the built-in autopilot](docs/gameplay.gif)
 
 - A marching alien formation that speeds up as it thins out, drops a row at each edge, and wins if it lands.
@@ -99,7 +101,8 @@ tests/          unit tests for everything under src/ except the frontend
 tools/          the capture tool, the scripts that record docs/, and the
                 social preview renderer
 docs/           the screenshots and GIFs in this README
-.github/        the CI workflow
+site/           the GitHub Pages site
+.github/        the CI and Pages workflows
 ```
 
 The rules in `src/` never touch raylib, so `make test` runs them headless: marching and dropping, shooting and scoring, bunker damage, power-ups, the boss fight, wave progression, game over, and that a seeded game plays out the same every time.
@@ -115,6 +118,14 @@ make media
 This builds a capture version of the game (`make CAPTURE=1`) and runs each script in [`tools/media/`](tools/media) through it. Scripts press keys on given frames at a fixed 30 frames a second, can let the built-in autopilot play, and save screenshots and GIFs. Games use fixed seeds, so the recordings come out the same every time. It needs a display, and raylib built by `make` rather than a system copy, since it uses the GIF encoder in raylib's sources.
 
 `make social-preview` renders the repository's social preview image, `docs/social_preview.png`, from a moment in the first wave, with the game's own renderer. It needs a display too.
+
+## Website
+
+The site in [`site/`](site) is published to GitHub Pages by the Pages workflow whenever it, `docs/` or the sprites and UI tiles change. `make site` assembles it in `build/site`; to preview it:
+
+```sh
+make site && python3 -m http.server -d build/site
+```
 
 ## Contributing
 
