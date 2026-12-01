@@ -1,0 +1,8 @@
+# Normalise text to LF, so sources are the same on every OS.
+* text=auto eol=lf
+
+*.png binary
+*.gif binary
+*.ogg binary
+*.ttf binary
+*.aseprite binary
