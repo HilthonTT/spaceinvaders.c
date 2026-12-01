@@ -762,10 +762,28 @@
       }
 
       /* ---- Download (shown once a release exists) ---------------------------- */
-      #download[hidden],
-      .download[hidden] {
+      .download-note[hidden] {
         display: none;
       }
+      /* The hero's download button, for the visitor's system. */
+      .btn.get {
+        gap: 12px;
+      }
+      .get-icon {
+        width: 14px;
+        height: 16px;
+        flex: none;
+      }
+      .get-meta {
+        margin: 14px 0 0;
+        font-size: 14px;
+        color: var(--ink-dim);
+      }
+      .download.is-yours {
+        outline: 3px solid var(--green);
+        outline-offset: 4px;
+      }
+
       .downloads {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -857,12 +875,31 @@
       </div>
 
       <div class="actions">
-        <a class="btn lit" href="https://github.com/HilthonTT/spaceinvaders.c"
+        <!-- The script names the visitor's system and, once there is a
+             release, links its archive directly. -->
+        <a class="btn lit get" id="get" href="#download"
+          ><svg
+            class="get-icon"
+            viewBox="0 0 7 8"
+            aria-hidden="true"
+            shape-rendering="crispEdges"
+          >
+            <path
+              fill="currentColor"
+              d="M2 0h3v3h2v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h2z"
+            /></svg
+          ><span id="get-label">DOWNLOAD</span></a
+        >
+        <a class="btn" href="https://github.com/HilthonTT/spaceinvaders.c"
           >GET THE SOURCE</a
         >
         <a class="btn" href="#build">BUILD IT</a>
         <a class="btn" href="#controls">HOW TO PLAY</a>
       </div>
+      <p class="get-meta" id="get-meta">
+        Windows, macOS and Linux &middot;
+        <a href="#download">all downloads</a>
+      </p>
       <p class="meta label">
         WINDOWS &middot; MACOS &middot; LINUX &middot; C11 &middot; RAYLIB 5.5
         &middot; MIT LICENSE
@@ -882,10 +919,10 @@
         </div>
       </section>
 
-      <section class="wrap" id="download" hidden>
+      <section class="wrap" id="download">
         <h2><span>DOWNLOAD</span></h2>
-        <!-- Hidden until the script below finds a release; it then links the
-             archives themselves, which are named after the version. -->
+        <!-- The buttons open the releases page; the script below swaps in
+             the archives themselves, which are named after the version. -->
         <div class="downloads">
           <div class="panel download" data-asset="windows">
             <span class="yours">YOUR SYSTEM</span>
@@ -893,7 +930,7 @@
             <p class="file">64-bit &middot; <span class="kind">.zip</span></p>
             <a
               class="btn"
-              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases"
               >DOWNLOAD</a
             >
           </div>
@@ -905,7 +942,7 @@
             </p>
             <a
               class="btn"
-              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases"
               >DOWNLOAD</a
             >
           </div>
@@ -915,12 +952,18 @@
             <p class="file">64-bit &middot; <span class="kind">.tar.gz</span></p>
             <a
               class="btn"
-              href="https://github.com/HilthonTT/spaceinvaders.c/releases/latest"
+              href="https://github.com/HilthonTT/spaceinvaders.c/releases"
               >DOWNLOAD</a
             >
           </div>
         </div>
-        <p class="download-note">
+        <p class="download-note" id="no-release" hidden>
+          <span class="label">NO RELEASE YET</span>
+          The first builds are on their way. Until then,
+          <a href="#build">build it yourself</a>: with a C compiler and
+          <code>make</code>, it takes about a minute.
+        </p>
+        <p class="download-note" id="release-note">
           <span class="label" id="release-name">LATEST RELEASE</span>
           Unpack it and run <code>spaceinvaders</code>
           (<code>spaceinvaders.exe</code> on Windows); nothing to install. The
@@ -1333,10 +1376,11 @@ make BUILD=release
     </footer>
     <script>
       (function () {
-        var section = document.getElementById("download");
-        var cards = section.querySelectorAll(".download");
+        var cards = document.querySelectorAll(".download");
+        var get = document.getElementById("get");
+        var NAMES = { windows: "WINDOWS", macos: "MACOS", linux: "LINUX" };
 
-        // Mark the visitor's system, when it is one of the three.
+        // The visitor's system, when it is one of the three.
         var ua = navigator.userAgent;
         var os = /Windows/.test(ua)
           ? "windows"
@@ -1346,40 +1390,66 @@ make BUILD=release
               ? "linux"
               : null;
 
-        // The download section only shows once there is a release with
-        // archives in it; until then the page points at building it.
+        if (os) {
+          document.getElementById("get-label").textContent =
+            "DOWNLOAD FOR " + NAMES[os];
+        }
+        cards.forEach(function (card) {
+          if (os && card.dataset.asset === os) {
+            card.classList.add("is-yours");
+            card.querySelector(".btn").classList.add("lit");
+          }
+        });
+
+        function noRelease() {
+          document.getElementById("no-release").hidden = false;
+          document.getElementById("release-note").hidden = true;
+          document.getElementById("get-meta").innerHTML =
+            'No release yet &middot; <a href="#build">build it in a minute</a>';
+        }
+
+        // Link straight to the archives of the latest release. Without this
+        // (offline, rate-limited) the buttons open the releases page.
         fetch(
           "https://api.github.com/repos/HilthonTT/spaceinvaders.c/releases/latest",
         )
           .then(function (r) {
-            return r.ok ? r.json() : null;
+            return r.ok ? r.json() : r.status === 404 ? {} : null;
           })
           .then(function (release) {
-            if (!release || !release.assets || !release.assets.length) {
+            if (release === null) {
               return;
             }
+            if (!release.assets || !release.assets.length) {
+              noRelease();
+              return;
+            }
+            var tag = release.tag_name;
             document.getElementById("release-name").textContent =
-              "LATEST RELEASE: " + release.tag_name.toUpperCase();
-            var found = false;
+              "LATEST RELEASE: " + tag.toUpperCase();
             cards.forEach(function (card) {
               var asset = release.assets.find(function (a) {
                 return a.name.indexOf(card.dataset.asset) !== -1;
               });
               if (!asset) {
-                card.hidden = true;
                 return;
               }
-              found = true;
-              card.querySelector(".btn").href = asset.browser_download_url;
               var mb = (asset.size / 1048576).toFixed(1);
               var ext = asset.name.endsWith(".zip") ? ".zip" : ".tar.gz";
+              card.querySelector(".btn").href = asset.browser_download_url;
               card.querySelector(".kind").textContent =
-                ext + " · " + mb + " MB";
-              if (os && card.dataset.asset === os) {
-                card.classList.add("is-yours");
+                ext + " \u00b7 " + mb + " MB";
+              if (card.dataset.asset === os) {
+                get.href = asset.browser_download_url;
+                document.getElementById("get-meta").innerHTML =
+                  tag +
+                  " &middot; " +
+                  ext +
+                  " &middot; " +
+                  mb +
+                  ' MB &middot; <a href="#download">other systems</a>';
               }
             });
-            section.hidden = !found;
           })
           .catch(function () {});
       })();
