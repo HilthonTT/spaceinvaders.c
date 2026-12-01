@@ -6,6 +6,15 @@ WERROR   ?= 0
 CAPTURE  ?= 0
 CLANG_FORMAT ?= clang-format
 
+# The version shown in the menu and by --version: the release tag, such as
+# v1.0.0, or dev-<commit> between releases. Override with VERSION=...
+ifndef VERSION
+  VERSION := $(shell git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null)
+  ifeq ($(VERSION),)
+    VERSION := dev-$(or $(shell git rev-parse --short HEAD 2>/dev/null),unknown)
+  endif
+endif
+
 # Windows builds use MinGW-w64, natively (MSYS2) or as a cross compiler,
 # e.g. make CC=x86_64-w64-mingw32-gcc.
 ifneq ($(findstring mingw,$(shell $(CC) -dumpmachine 2>/dev/null)),)
@@ -99,7 +108,7 @@ endif
 
 FORMAT_FILES := $(shell find $(SRC_DIR) $(TEST_DIR) tools -name '*.[ch]' 2>/dev/null)
 
-.PHONY: all run test media social-preview site format format-check tidy install uninstall clean distclean help raylib
+.PHONY: all run test media social-preview site format FORCE format-check tidy install uninstall clean distclean help raylib
 
 all: $(BIN)
 
@@ -121,7 +130,15 @@ $(GEN_DIR)/assets_data.h: $(ASSETS)
 	done > $@
 
 $(FRONT_OBJS): CPPFLAGS += -I$(FRONT_DIR) $(RAYLIB_CFLAGS)
-$(FRONT_OBJS): $(GEN_DIR)/assets_data.h | $(RAYLIB_HEADER)
+$(FRONT_OBJS): $(GEN_DIR)/assets_data.h | $(GEN_DIR)/version.h $(RAYLIB_HEADER)
+
+# Rewritten only when the version changes, so it rebuilds nothing otherwise.
+$(GEN_DIR)/version.h: FORCE
+	@mkdir -p $(@D)
+	@printf '#define SPACEINVADERS_VERSION "%s"\n' '$(VERSION)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+FORCE:
 
 # The capture build drives the game from scripts and records the README
 # media. It uses the GIF encoder bundled with raylib's sources.
@@ -158,8 +175,12 @@ test: $(TEST_BINS)
 # tools/media through a capture build. Needs a display.
 MEDIA_SCRIPTS := $(sort $(wildcard tools/media/*.txt))
 
+# The menu in recordings shows the latest release, not a commit, so they
+# stay the same from commit to commit.
+MEDIA_VERSION := $(or $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null),dev)
+
 media:
-	$(MAKE) CAPTURE=1 BUILD=release
+	$(MAKE) CAPTURE=1 BUILD=release VERSION=$(MEDIA_VERSION)
 	@for s in $(MEDIA_SCRIPTS); do \
 	  args=$$(sed -n 's/^# args: *//p' "$$s"); \
 	  ./build/release-capture/$(TARGET)$(EXE) $$args --capture "$$s" || exit 1; \
@@ -195,7 +216,7 @@ format:
 format-check:
 	$(CLANG_FORMAT) --dry-run --Werror $(FORMAT_FILES)
 
-tidy: $(GEN_DIR)/assets_data.h | $(RAYLIB_HEADER)
+tidy: $(GEN_DIR)/assets_data.h $(GEN_DIR)/version.h | $(RAYLIB_HEADER)
 	clang-tidy $(SRCS) $(TEST_SRCS) -- $(filter-out -MMD -MP,$(CPPFLAGS)) -I$(FRONT_DIR) $(RAYLIB_CFLAGS) -std=c11
 
 install: $(BIN)
@@ -214,6 +235,6 @@ distclean:
 
 help:
 	@echo "Targets: all run test media social-preview site raylib format format-check tidy install uninstall clean distclean help"
-	@echo "Variables: BUILD=debug|release|sanitize CC=<compiler> WERROR=1 PREFIX=<path> CAPTURE=1"
+	@echo "Variables: BUILD=debug|release|sanitize CC=<compiler> WERROR=1 PREFIX=<path> CAPTURE=1 VERSION=<text>"
 
 -include $(DEPS)

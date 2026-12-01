@@ -6,6 +6,7 @@
 #include "render.h"
 #include "textfile.h"
 #include "ui.h"
+#include "version.h"
 
 #include <math.h>
 #include <raylib.h>
@@ -274,7 +275,7 @@ static void set_icon(void) {
 }
 
 static void usage(void) {
-  fprintf(stderr, "usage: spaceinvaders [--wave N]\n");
+  fprintf(stderr, "usage: spaceinvaders [--wave N] [--version]\n");
 #ifdef SPACEINVADERS_CAPTURE
   fprintf(stderr, "       spaceinvaders [--wave N] --capture SCRIPT\n");
 #endif
@@ -283,6 +284,7 @@ static void usage(void) {
 typedef struct {
   int wave;
   const char *capture;
+  bool version;
 } Options;
 
 static bool parse_args(int argc, char **argv, Options *o) {
@@ -295,6 +297,10 @@ static bool parse_args(int argc, char **argv, Options *o) {
       continue;
     }
 #endif
+    if (strcmp(arg, "--version") == 0) {
+      o->version = true;
+      continue;
+    }
     if (strcmp(arg, "--wave") == 0 && i + 1 < argc) {
       char *end;
       long n = strtol(argv[++i], &end, 10);
@@ -390,6 +396,10 @@ int main(int argc, char **argv) {
   if (!parse_args(argc, argv, &options)) {
     usage();
     return EXIT_FAILURE;
+  }
+  if (options.version) {
+    printf("spaceinvaders %s\n", SPACEINVADERS_VERSION);
+    return EXIT_SUCCESS;
   }
 
   /* Recordings start fresh, play the same way each time and save

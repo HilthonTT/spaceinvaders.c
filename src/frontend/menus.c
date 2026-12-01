@@ -4,6 +4,7 @@
 #include "play.h"
 #include "render.h"
 #include "ui.h"
+#include "version.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -185,7 +186,8 @@ static void draw_menu(App *a) {
              a->scores.entries[0].score);
     ui_text(best, 24, UI_HEIGHT_F - 48.0f, 20, UI_ACCENT);
   }
-  ui_text_right("v1.0.0", UI_WIDTH_F - 24.0f, UI_HEIGHT_F - 48.0f, 20, UI_DIM);
+  ui_text_right(SPACEINVADERS_VERSION, UI_WIDTH_F - 24.0f, UI_HEIGHT_F - 48.0f,
+                20, UI_DIM);
 }
 
 /* ---- High scores ---- */
