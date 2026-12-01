@@ -5,32 +5,37 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The fields in file order, by name. */
-typedef struct {
-  const char *id;
-  size_t offset;
-} Field;
-
-static const Field FIELDS[] = {
-    {"games", offsetof(Stats, games)},
-    {"best_wave", offsetof(Stats, best_wave)},
-    {"total_score", offsetof(Stats, total_score)},
-    {"aliens", offsetof(Stats, aliens)},
-    {"motherships", offsetof(Stats, motherships)},
-    {"bosses", offsetof(Stats, bosses)},
-    {"shots", offsetof(Stats, shots)},
-    {"hits", offsetof(Stats, hits)},
-    {"seconds", offsetof(Stats, seconds)},
+/* The fields' names in the file, in file order. */
+static const char *const FIELD_IDS[] = {
+    "games",  "best_wave", "total_score", "aliens",  "motherships",
+    "bosses", "shots",     "hits",        "seconds",
 };
 
-enum { FIELD_COUNT = (int)(sizeof(FIELDS) / sizeof(FIELDS[0])) };
+enum { FIELD_COUNT = (int)(sizeof(FIELD_IDS) / sizeof(FIELD_IDS[0])) };
+_Static_assert(FIELD_COUNT == 9, "field() needs a case for every name");
 
+/* The field named FIELD_IDS[i]. */
 static int *field(Stats *s, int i) {
-  return (int *)(void *)((char *)s + FIELDS[i].offset);
-}
-
-static const int *field_const(const Stats *s, int i) {
-  return (const int *)(const void *)((const char *)s + FIELDS[i].offset);
+  switch (i) {
+  case 0:
+    return &s->games;
+  case 1:
+    return &s->best_wave;
+  case 2:
+    return &s->total_score;
+  case 3:
+    return &s->aliens;
+  case 4:
+    return &s->motherships;
+  case 5:
+    return &s->bosses;
+  case 6:
+    return &s->shots;
+  case 7:
+    return &s->hits;
+  default:
+    return &s->seconds;
+  }
 }
 
 /* a + b for counts that are never negative, stopping at INT_MAX. */
@@ -86,7 +91,7 @@ Stats stats_parse(const char *text) {
       trimmed(key, sizeof(key), line, eq);
       trimmed(value, sizeof(value), eq + 1, end);
       for (int i = 0; i < FIELD_COUNT; i++) {
-        if (strcmp(key, FIELDS[i].id) != 0) {
+        if (strcmp(key, FIELD_IDS[i]) != 0) {
           continue;
         }
         char *after;
@@ -102,15 +107,16 @@ Stats stats_parse(const char *text) {
   return s;
 }
 
-bool stats_format(const Stats *s, char *out, size_t size) {
+bool stats_format(const Stats *stats, char *out, size_t size) {
+  Stats s = *stats;
   size_t used = 0;
   if (size == 0) {
     return false;
   }
   out[0] = '\0';
   for (int i = 0; i < FIELD_COUNT; i++) {
-    int n = snprintf(out + used, size - used, "%s = %d\n", FIELDS[i].id,
-                     *field_const(s, i));
+    int n = snprintf(out + used, size - used, "%s = %d\n", FIELD_IDS[i],
+                     *field(&s, i));
     if (n < 0 || (size_t)n >= size - used) {
       return false;
     }

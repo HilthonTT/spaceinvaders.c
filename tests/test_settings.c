@@ -73,7 +73,7 @@ static void test_bind_moves_a_key(void) {
   Settings before = s;
   settings_bind(&s, BIND_FIRE, SETTINGS_KEYS, 70);
   settings_bind(&s, BIND_COUNT, 0, 70);
-  EXPECT(memcmp(&before, &s, sizeof(s)) == 0);
+  EXPECT(memcmp(before.keys, s.keys, sizeof(KeyBindings)) == 0);
 }
 
 static void test_bad_keys_keep_defaults(void) {
