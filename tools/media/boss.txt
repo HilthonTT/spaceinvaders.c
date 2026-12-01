@@ -1,0 +1,13 @@
+# The warning and the fight with the Hive Queen on wave 5.
+# Run by make media; the args line gives the game's arguments.
+# args:
+size 768 480
+play 5
+autoplay on
+wait 1
+gif docs/boss.gif 2
+wait 100
+power rapid
+power shield
+wait 330
+end

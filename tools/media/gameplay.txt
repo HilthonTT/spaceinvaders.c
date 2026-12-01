@@ -1,0 +1,16 @@
+# The computer plays the first wave, then a later wave for the screenshot.
+# Run by make media; the args line gives the game's arguments.
+# args:
+size 768 480
+play 1
+autoplay on
+wait 1
+gif docs/gameplay.gif 2
+wait 480
+end
+size 1152 720
+play 3
+autoplay on
+wait 520
+shot docs/screenshot.png
+wait 1

@@ -1,0 +1,23 @@
+# Entering initials for a new high score, then the summary.
+# Run by make media; the args line gives the game's arguments.
+# args:
+size 1152 720
+play 2
+autoplay on
+wait 600
+autoplay off
+score 4650
+gameover
+wait 70
+key h
+wait 2
+key a
+wait 20
+shot docs/high_score_entry.png
+wait 1
+key n
+wait 2
+key enter
+wait 30
+shot docs/game_over.png
+wait 1
