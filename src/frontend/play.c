@@ -28,6 +28,15 @@ void play_start(App *a, int wave) {
   play_sounds(a, &a->game);
 }
 
+void play_record(App *a) {
+  if (a->play.recorded || a->game.time <= 0.0f) {
+    return;
+  }
+  a->play.recorded = true;
+  stats_record(&a->stats, &a->game, a->play.start_wave <= 1);
+  app_save_stats(a);
+}
+
 static void open_overlay(App *a, Overlay overlay) {
   a->play.overlay = overlay;
   a->play.cursor = 0;
@@ -254,6 +263,7 @@ static void pause_choose(App *a, int item) {
     open_overlay(a, OVERLAY_NONE);
     break;
   case PAUSE_RESTART:
+    play_record(a);
     play_start(a, a->play.start_wave);
     break;
   case PAUSE_SETTINGS:
@@ -263,6 +273,7 @@ static void pause_choose(App *a, int item) {
     break;
   case PAUSE_MENU:
   default:
+    play_record(a);
     a->screen = SCREEN_MENU;
     a->menu_cursor = 0;
     fx_clear(&a->fx);
@@ -278,6 +289,7 @@ static void over_choose(App *a, int item) {
     break;
   case OVER_SCORES:
     a->screen = SCREEN_SCORES;
+    a->scores_page = 0;
     fx_clear(&a->fx);
     break;
   case OVER_MENU:
@@ -381,6 +393,7 @@ void play_update(App *a) {
 
   if (a->game.phase == PHASE_GAME_OVER && ps->overlay == OVERLAY_NONE &&
       a->game.phase_time >= GAME_OVER_DELAY) {
+    play_record(a);
     ps->rank = highscores_rank(&a->scores, a->game.score);
     a->new_rank = -1;
     if (ps->rank >= 0) {

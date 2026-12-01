@@ -85,6 +85,7 @@ static void make_paths(App *a) {
   snprintf(a->settings_path, sizeof(a->settings_path), "%s%ssettings.txt", dir,
            SEP);
   snprintf(a->scores_path, sizeof(a->scores_path), "%s%sscores.txt", dir, SEP);
+  snprintf(a->stats_path, sizeof(a->stats_path), "%s%sstats.txt", dir, SEP);
 }
 
 static void make_data_dir(void) {
@@ -117,6 +118,18 @@ void app_save_scores(App *a) {
   }
 }
 
+void app_save_stats(App *a) {
+  char text[512];
+  if (a->stats_path[0] == '\0') {
+    return;
+  }
+  make_data_dir();
+  if (!stats_format(&a->stats, text, sizeof(text)) ||
+      !textfile_write(a->stats_path, text)) {
+    app_message(a, "Could not save stats");
+  }
+}
+
 void app_apply_settings(App *a) {
   a->assets.sfx_volume =
       (float)a->settings.sfx_volume / (float)SETTINGS_VOLUME_MAX;
@@ -136,6 +149,10 @@ static void load_saved(App *a) {
   if (text == NULL || !highscores_parse(&a->scores, text)) {
     a->scores = highscores_default();
   }
+  free(text);
+
+  text = textfile_read(a->stats_path, SAVE_FILE_MAX);
+  a->stats = text != NULL ? stats_parse(text) : (Stats){0};
   free(text);
 }
 
@@ -326,7 +343,9 @@ static bool parse_args(int argc, char **argv, Options *o) {
      overlay pause|none                 open or close the pause menu
      kill                               destroy every alien
      gameover                           end the game now
-     newscore NAME SCORE WAVE           add a high score and highlight it */
+     newscore NAME SCORE WAVE           add a high score and highlight it
+     stats GAMES BEST SCORE ALIENS UFOS BOSSES SHOTS HITS SECONDS
+                                        set the lasting stats */
 static bool capture_command(const char *command, const char *args) {
   if (strcmp(command, "screen") == 0) {
     app.screen = strcmp(args, "scores") == 0     ? SCREEN_SCORES
@@ -388,6 +407,13 @@ static bool capture_command(const char *command, const char *args) {
     app.new_rank =
         highscores_insert(&app.scores, name, score, wave, DIFFICULTY_NORMAL);
     return true;
+  }
+  if (strcmp(command, "stats") == 0) {
+    Stats *st = &app.stats;
+    return sscanf(args, "%d %d %d %d %d %d %d %d %d", &st->games,
+                  &st->best_wave, &st->total_score, &st->aliens,
+                  &st->motherships, &st->bosses, &st->shots, &st->hits,
+                  &st->seconds) == 9;
   }
   return false;
 }
@@ -451,6 +477,15 @@ int main(int argc, char **argv) {
     }
 #endif
     frame(&app, options.capture != NULL);
+  }
+
+  /* A game left by closing the window still counts. */
+  bool in_game =
+      app.screen == SCREEN_PLAY ||
+      ((app.screen == SCREEN_SETTINGS || app.screen == SCREEN_CONTROLS) &&
+       app.settings_from == SCREEN_PLAY);
+  if (in_game) {
+    play_record(&app);
   }
 
   UnloadRenderTexture(app.canvas);

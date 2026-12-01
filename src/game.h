@@ -266,6 +266,7 @@ typedef struct {
   int hits;
   int kills;
   int bosses_beaten;
+  int ufos_downed;
 } Game;
 
 /* Starts a new game at wave start_wave (1 for a normal game). */

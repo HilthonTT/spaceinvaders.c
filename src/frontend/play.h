@@ -8,6 +8,10 @@ void play_start(App *app, int wave);
 
 void play_update(App *app);
 
+/* Adds the current game to the lasting stats, once, if it was played at
+   all. Called when a game ends or is left early. */
+void play_record(App *app);
+
 /* The world, on the canvas. */
 void play_draw(const App *app);
 

@@ -352,6 +352,18 @@ static void test_difficulty_sets_lives_and_waves(void) {
   EXPECT_EQ(easy.player.lives, START_LIVES);
 }
 
+static void test_mothership_kills_are_counted(void) {
+  start_playing(&game, 16);
+  clear_bunkers(&game);
+  game.formation.fire_timer = 1e6f;
+  game.ufo = (Ufo){.active = true, .x = 100.0f, .dir = 1.0f};
+  game.player_bullets[0] = (Bullet){
+      true, BULLET_PLAYER, 100.0f, (float)UFO_Y + 4.0f, 0.0f, -10.0f, 0.0f};
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_UFO_KILLED));
+  EXPECT_EQ(game.ufos_downed, 1);
+}
+
 static void test_same_seed_same_game(void) {
   static Game a;
   static Game b;
@@ -386,6 +398,7 @@ int main(void) {
   RUN_TEST(test_full_bullet_pool_holds_fire);
   RUN_TEST(test_player_stays_on_field);
   RUN_TEST(test_difficulty_sets_lives_and_waves);
+  RUN_TEST(test_mothership_kills_are_counted);
   RUN_TEST(test_same_seed_same_game);
   return TEST_REPORT();
 }

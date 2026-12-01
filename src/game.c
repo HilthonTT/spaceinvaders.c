@@ -918,6 +918,7 @@ static void update_player_bullets(Game *g, float dt) {
       b->active = false;
       g->hits++;
       g->ufo.dying = 0.001f;
+      g->ufos_downed++;
       g->ufo.points = POINTS[rng_int(&g->rng, 4)];
       add_score(g, g->ufo.points);
       drop_powerup(g, g->ufo.x, (float)UFO_Y, random_power(g));

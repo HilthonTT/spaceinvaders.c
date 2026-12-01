@@ -6,6 +6,7 @@
 #include "game.h"
 #include "highscores.h"
 #include "settings.h"
+#include "stats.h"
 
 #include <raylib.h>
 #include <stdbool.h>
@@ -63,12 +64,15 @@ typedef struct {
   /* The wave the run started at, which Restart and Play again keep, so a
      run started with --wave N stays practice for wave N. */
   int start_wave;
+  /* Whether this game is in the lasting stats yet. */
+  bool recorded;
 } PlayState;
 
 typedef struct {
   Assets assets;
   Settings settings;
   HighScores scores;
+  Stats stats;
   /* The rank just entered, highlighted on the scores screen, or -1. */
   int new_rank;
 
@@ -85,6 +89,8 @@ typedef struct {
   /* The highlighted item on each menu screen. */
   int menu_cursor;
   int settings_cursor;
+  /* The high scores screen: 0 the top ten, 1 the lasting stats. */
+  int scores_page;
   /* The controls screen: the row, the key slot on it, and whether it is
      waiting for a key to bind there. */
   int controls_cursor;
@@ -108,6 +114,7 @@ typedef struct {
 
   char settings_path[PATH_MAX_LEN];
   char scores_path[PATH_MAX_LEN];
+  char stats_path[PATH_MAX_LEN];
 
   char message[MESSAGE_MAX];
   float message_time;
@@ -118,6 +125,7 @@ void app_message(App *app, const char *text);
 
 void app_save_settings(App *app);
 void app_save_scores(App *app);
+void app_save_stats(App *app);
 
 /* Applies volume and fullscreen from app->settings. */
 void app_apply_settings(App *app);
