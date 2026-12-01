@@ -1,1 +1,129 @@
 # spaceinvaders.c
+
+**Void Invaders**, a fixed-screen arcade shooter written in C11 with [raylib](https://www.raylib.com/).
+
+![The first wave, played by the built-in autopilot](docs/gameplay.gif)
+
+- A marching alien formation that speeds up as it thins out, drops a row at each edge, and wins if it lands.
+- Three kinds of alien with their own shots, a mothership that drifts over for bonus points, and the Hive Queen, a boss that attacks every fifth wave.
+- Four formations (block, chevron, fortress and checker), each wave harder than the last.
+- Bunkers that erode pixel by pixel, from your shots, theirs, and aliens marching through them.
+- Power-ups: rapid fire, spread shot, a shield and extra ships.
+- A top-ten high score table with arcade-style initials, saved between runs.
+- Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
+- Settings for sound and music volume, screen shake, scanlines and fullscreen.
+- All the art and sound are built into the program, so it is a single file to run.
+
+| The Hive Queen                          | Wave 3                                 |
+| --------------------------------------- | -------------------------------------- |
+| ![Boss fight](docs/boss.gif)            | ![Wave 3](docs/screenshot.png)         |
+
+| Main menu                   | How to play                   |
+| --------------------------- | ----------------------------- |
+| ![Main menu](docs/menu.png) | ![How to play](docs/help.png) |
+
+| New high score                                        | Game over                          |
+| ----------------------------------------------------- | ---------------------------------- |
+| ![Entering initials](docs/high_score_entry.png)       | ![Game over](docs/game_over.png)   |
+
+| High scores                            | Settings                       |
+| -------------------------------------- | ------------------------------ |
+| ![High scores](docs/high_scores.png)   | ![Settings](docs/settings.png) |
+
+## Requirements
+
+- A C11 compiler (GCC or Clang; on Windows, MinGW-w64)
+- GNU Make, `curl` and `tar`
+- [raylib](https://www.raylib.com/) 5.5. If `pkg-config` finds an installed raylib it is used; otherwise `make` downloads and builds raylib into `build/deps/`. On Debian/Ubuntu that needs the X11 and OpenGL headers:
+
+  ```sh
+  sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+  ```
+
+- Optional: `clang-format` and `clang-tidy` for the code checks
+
+## Building
+
+```sh
+make                  # debug build -> build/debug/spaceinvaders
+make BUILD=release    # optimized build -> build/release/spaceinvaders
+make BUILD=sanitize   # ASan + UBSan build
+make run              # build and run
+make test             # build and run the unit tests
+```
+
+Use `CC=clang` or `CC=gcc` to pick a compiler and `WERROR=1` to treat warnings as errors. Run `make clean` after switching compilers; `make distclean` also removes the downloaded raylib.
+
+On Windows, build from an [MSYS2](https://www.msys2.org/) MINGW64 shell with `pacman -S make mingw-w64-x86_64-gcc` installed. A MinGW-w64 compiler is detected automatically, and the build goes to `build/<mode>-windows/spaceinvaders.exe`.
+
+## Playing
+
+```sh
+make run                                   # open the main menu
+./build/debug/spaceinvaders --wave 5       # jump straight to wave 5
+```
+
+Shoot every alien to clear a wave. Each kind is worth different points: darts 30, crabs 20, brutes 10, and the mothership 50 to 300. You have three ships and earn another every 5000 points. The game ends when you lose your last ship, or at once if the formation reaches the ground.
+
+| Keyboard                        | Gamepad              | Action                          |
+| ------------------------------- | -------------------- | ------------------------------- |
+| left / right, `A` `D`           | d-pad / left stick   | move                            |
+| `Space` / `Z` / `J` / up        | A / X / right trigger | fire (hold to keep firing)     |
+| `Esc` / `P`                     | Start                | pause                           |
+| `F11` / `Alt+Enter`             |                      | toggle fullscreen               |
+
+Menus work with the mouse, the arrow keys and `Enter`, or a gamepad. The game pauses itself when the window loses focus.
+
+Power-ups fall from shot aliens now and then, and always from the mothership:
+
+| Power-up    | Effect                                 |
+| ----------- | -------------------------------------- |
+| Rapid fire  | fire much faster, for 8 seconds        |
+| Spread shot | three shots at once, for 8 seconds     |
+| Shield      | blocks one hit, for up to 15 seconds   |
+| Extra life  | one more ship (500 points if you have six) |
+
+Settings and high scores are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
+
+## Project layout
+
+```text
+src/            the game itself, plain C with no raylib: the rules, waves,
+                random numbers, high scores and settings
+src/frontend/   everything that uses raylib: drawing, effects, sound,
+                input, menus and the play screen
+src/main.c      window, main loop, saved files and command line
+assets/         sprite sheets, UI tiles, input prompts and sounds,
+                embedded into the program at build time
+tests/          unit tests for everything under src/ except the frontend
+tools/          the capture tool and the scripts that record docs/
+docs/           the screenshots and GIFs in this README
+.github/        the CI workflow
+```
+
+The rules in `src/` never touch raylib, so `make test` runs them headless: marching and dropping, shooting and scoring, bunker damage, power-ups, the boss fight, wave progression, game over, and that a seeded game plays out the same every time.
+
+## Screenshots and GIFs
+
+Everything in [`docs/`](docs) is recorded by the game itself:
+
+```sh
+make media
+```
+
+This builds a capture version of the game (`make CAPTURE=1`) and runs each script in [`tools/media/`](tools/media) through it. Scripts press keys on given frames at a fixed 30 frames a second, can let the built-in autopilot play, and save screenshots and GIFs. Games use fixed seeds, so the recordings come out the same every time. It needs a display, and raylib built by `make` rather than a system copy, since it uses the GIF encoder in raylib's sources.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Credits
+
+- `assets/sprites/aliens.png` (with its Aseprite source) and `assets/sprites/invaders.png`, the PICO-8 style sheet: the alien, ship, boss and power-up art supplied with this project. See [`assets/sprites/CREDITS.txt`](assets/sprites/CREDITS.txt).
+- Everything else is by [Kenney](https://kenney.nl), released under CC0: UI Pack: Pixel Adventure (panels, buttons, ribbons and toggles; `assets/ui/panel.png` is its tile 19 with the notches filled and a dark centre), Sci-Fi Sounds, Input Prompts, Cursor Pixel Pack and Emotes Pack. See the `LICENSE*.txt` files in [`assets/`](assets).
+- Text uses raylib's built-in pixel font.
+- The march beat and the jingles are synthesized by the game.
+
+## License
+
+The code is under the [MIT License](LICENSE).
