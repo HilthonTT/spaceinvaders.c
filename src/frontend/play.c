@@ -189,11 +189,22 @@ GameInput play_autopilot(const Game *g) {
 
 /* ---- Updating ---- */
 
-static void finish_name(App *a) {
-  int rank = highscores_insert(&a->scores, a->play.name, a->game.score,
-                               a->game.wave, a->game.difficulty);
-  a->new_rank = rank;
+/* Puts the score in the table under the initials entered so far. */
+static void save_name(App *a) {
+  a->new_rank = highscores_insert(&a->scores, a->play.name, a->game.score,
+                                  a->game.wave, a->game.difficulty);
   app_save_scores(a);
+}
+
+void play_leave(App *a) {
+  play_record(a);
+  if (a->screen == SCREEN_PLAY && a->play.overlay == OVERLAY_NAME) {
+    save_name(a);
+  }
+}
+
+static void finish_name(App *a) {
+  save_name(a);
   assets_play(&a->assets, SFX_UI_SELECT);
   open_overlay(a, OVERLAY_GAME_OVER);
 }
@@ -234,8 +245,7 @@ static void update_name(App *a) {
     }
   } else if (ps->overlay_time > OVERLAY_GRACE &&
              (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-              (IsGamepadAvailable(0) &&
-               IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)))) {
+              input_pad_pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN))) {
     if (ps->name_pos < HIGHSCORE_NAME_LEN - 1) {
       ps->name_pos++;
       assets_play(&a->assets, SFX_UI_MOVE);
@@ -388,7 +398,10 @@ void play_update(App *a) {
     }
   }
 
-  bool hum = a->game.ufo.active && a->game.ufo.dying <= 0.0f;
+  /* The mothership stops where it is when the game ends, and so does its
+     hum. */
+  bool hum = a->game.ufo.active && a->game.ufo.dying <= 0.0f &&
+             a->game.phase != PHASE_GAME_OVER;
   assets_update_hum(&a->assets, hum);
 
   if (a->game.phase == PHASE_GAME_OVER && ps->overlay == OVERLAY_NONE &&

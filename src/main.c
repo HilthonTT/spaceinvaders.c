@@ -485,7 +485,7 @@ int main(int argc, char **argv) {
       ((app.screen == SCREEN_SETTINGS || app.screen == SCREEN_CONTROLS) &&
        app.settings_from == SCREEN_PLAY);
   if (in_game) {
-    play_record(&app);
+    play_leave(&app);
   }
 
   UnloadRenderTexture(app.canvas);

@@ -180,6 +180,11 @@ bool input_pressed(Action action) {
   return false;
 }
 
+bool input_pad_pressed(int button) {
+  int pad = gamepad();
+  return pad >= 0 && IsGamepadButtonPressed(pad, button);
+}
+
 GameInput input_game(void) {
   int pad = gamepad();
   float move = 0.0f;

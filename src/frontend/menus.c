@@ -741,12 +741,15 @@ static void leave_controls(App *a) {
   a->screen = SCREEN_SETTINGS;
 }
 
-/* Binds the next key pressed to the selected slot. Escape or a click
-   elsewhere cancels. */
+/* Binds the next key pressed to the selected slot. Escape, the gamepad's
+   Back button or a click elsewhere cancels. */
 static void read_rebind(App *a) {
   int key = input_key_pressed();
   if (key == 0) {
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (input_pad_pressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) {
+      assets_play(&a->assets, SFX_UI_BACK);
+      a->rebinding = false;
+    } else if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
       a->rebinding = false;
     }
     return;

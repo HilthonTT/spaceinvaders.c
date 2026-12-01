@@ -12,6 +12,10 @@ void play_update(App *app);
    all. Called when a game ends or is left early. */
 void play_record(App *app);
 
+/* For closing the program mid-game: records the game, and keeps a high
+   score whose initials were being entered. */
+void play_leave(App *app);
+
 /* The world, on the canvas. */
 void play_draw(const App *app);
 

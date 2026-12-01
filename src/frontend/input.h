@@ -34,6 +34,9 @@ void input_update(float dt);
    Directions repeat while held, for menus. */
 bool input_pressed(Action action);
 
+/* Whether button was pressed this frame on the gamepad in use. */
+bool input_pad_pressed(int button);
+
 /* The held controls for the game. */
 GameInput input_game(void);
 
