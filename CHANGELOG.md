@@ -28,6 +28,12 @@ The first version.
 - A release workflow that publishes Windows, Linux and macOS builds with
   checksums and build provenance when a version is tagged.
 - The version, from the git tag, on the main menu and with `--version`.
+- Easy, normal and hard difficulties, set in the settings: easy gives four
+  ships, slower marching and less fire, hard two ships and the opposite.
+  High scores record the difficulty and the table tags easy and hard ones.
+- Lasting stats on a second page of the high scores screen: games played,
+  best wave, total score, aliens, motherships and Hive Queens destroyed,
+  hits and shots, and time played, saved in `stats.txt`.
 
 ### Changed
 
@@ -40,5 +46,7 @@ The first version.
 
 - Builds with recent Clang, which rejects arithmetic between enum
   constants and floats.
+- Recordings with a selected button came out slightly different each
+  time, since its pointers moved with the wall clock.
 
 [Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/commits/main

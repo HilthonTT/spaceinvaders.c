@@ -11,9 +11,10 @@
 - Four formations (block, chevron, fortress and checker), each wave harder than the last.
 - Bunkers that erode pixel by pixel, from your shots, theirs, and aliens marching through them.
 - Power-ups: rapid fire, spread shot, a shield and extra ships.
-- A top-ten high score table with arcade-style initials, saved between runs.
+- Three difficulties. Easy gives you four ships and slower, sparser fire; hard gives you two and a faster, angrier hive.
+- A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, Hive Queens, accuracy and time played.
 - Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
-- Settings for sound and march beat volume, screen shake, scanlines and fullscreen, and keys you can rebind.
+- Settings for difficulty, sound and march beat volume, screen shake, scanlines and fullscreen, and keys you can rebind.
 - All the art and sound are built into the program, so it is a single file to run.
 
 | The Hive Queen                          | Wave 3                                 |
@@ -32,9 +33,9 @@
 | -------------------------------------- | ------------------------------ |
 | ![High scores](docs/high_scores.png)   | ![Settings](docs/settings.png) |
 
-| Controls                       |
-| ------------------------------ |
-| ![Controls](docs/controls.png) |
+| Controls                       | Your stats                   |
+| ------------------------------ | ---------------------------- |
+| ![Controls](docs/controls.png) | ![Your stats](docs/stats.png) |
 
 ## Download
 
@@ -98,15 +99,26 @@ Power-ups fall from shot aliens now and then, and always from the mothership:
 | Shield      | blocks one hit, for up to 15 seconds   |
 | Extra life  | one more ship (500 points if you have six) |
 
+**Difficulty**, in the settings, applies from the next game:
+
+| Difficulty | Ships | The hive                                                        |
+| ---------- | ----- | --------------------------------------------------------------- |
+| Easy       | 4     | marches 20% slower, fires a third as often and fewer shots at once; the Hive Queen has a quarter less health |
+| Normal     | 3     | as described above                                              |
+| Hard       | 2     | marches 15% faster, fires 30% more often with two more shots allowed; the Hive Queen has a quarter more health |
+
+Easy and hard scores are tagged in the high score table, so the table stays fair. Turn the high scores screen with left and right to see **your stats**, totalled over every game: a game counts when it ends or when you leave it, and only games started at wave 1 count towards the best wave.
+
 The march beat volume sets the four-note beat the formation marches to; the game has no other music.
 
-Settings, key bindings included, and high scores are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
+Settings, key bindings included, high scores and stats are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
 
 ## Project layout
 
 ```text
 src/            the game itself, plain C with no raylib: the rules, waves,
-                random numbers, high scores and settings
+                difficulties, random numbers, high scores, stats and
+                settings
 src/frontend/   everything that uses raylib: drawing, effects, sound,
                 input, menus and the play screen
 src/main.c      window, main loop, saved files and command line
