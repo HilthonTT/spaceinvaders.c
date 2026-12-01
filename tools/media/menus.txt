@@ -1,4 +1,4 @@
-# The main menu, how to play, settings and high score screens.
+# The main menu, how to play, settings, controls and high score screens.
 # Run by make media; the args line gives the game's arguments.
 # args:
 size 1152 720
@@ -12,6 +12,10 @@ wait 1
 screen settings
 wait 6
 shot docs/settings.png
+wait 1
+screen controls
+wait 6
+shot docs/controls.png
 wait 1
 screen scores
 newscore HAN 4650 5

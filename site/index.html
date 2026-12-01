@@ -699,6 +699,16 @@
         border-radius: 3px;
       }
 
+      .rebind {
+        margin-top: 32px;
+        align-items: center;
+      }
+      .rebind p {
+        color: var(--ink-dim);
+      }
+      .rebind strong {
+        color: var(--ink);
+      }
       .controls dl {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -1173,10 +1183,10 @@
               width="1152"
               height="720"
               loading="lazy"
-              alt="The settings screen: sound and music volume, screen shake, scanlines and fullscreen."
+              alt="The settings screen: sound effects and march beat volume, screen shake, scanlines, fullscreen and controls."
             />
             <h3>SETTINGS</h3>
-            <p>Volume, music, shake, scanlines and fullscreen.</p>
+            <p>Volume, march beat, shake, scanlines, fullscreen and keys.</p>
           </div>
         </div>
       </section>
@@ -1256,6 +1266,32 @@ make BUILD=release
             </dt>
             <dd>Menus, which work with the mouse and a gamepad too</dd>
           </dl>
+        </div>
+        <div class="start rebind">
+          <div>
+            <h3>MAKE THEM YOURS</h3>
+            <p>
+              Those are the defaults. <strong>Settings &rsaquo; Controls</strong>
+              gives moving left, moving right, firing and pausing up to four
+              keys each: pick a slot and press a key. <code>Delete</code>
+              clears one, and a key another action uses moves over.
+            </p>
+            <p>
+              <code>Esc</code> always pauses, and <code>Enter</code>,
+              <code>F11</code>, <code>Backspace</code> and
+              <code>Delete</code> stay with the menus. The on-screen prompts
+              show the keys you picked, and they're saved with your settings.
+            </p>
+          </div>
+          <div class="panel demo">
+            <img
+              src="media/controls.png"
+              width="1152"
+              height="720"
+              loading="lazy"
+              alt="The controls screen: move left, move right, fire and pause, each with four key slots."
+            />
+          </div>
         </div>
         <p style="text-align: center; color: var(--ink-dim); margin-top: 26px">
           Clear every alien to finish a wave. You start with three ships and the

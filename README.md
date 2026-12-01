@@ -2,7 +2,7 @@
 
 **Void Invaders**, a fixed-screen arcade shooter written in C11 with [raylib](https://www.raylib.com/).
 
-**Website:** <https://hilthontt.github.io/spaceinvaders.c/>
+**Website:** <https://hilthontt.github.io/spaceinvaders.c/> · **Download:** [latest release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest)
 
 ![The first wave, played by the built-in autopilot](docs/gameplay.gif)
 
@@ -13,7 +13,7 @@
 - Power-ups: rapid fire, spread shot, a shield and extra ships.
 - A top-ten high score table with arcade-style initials, saved between runs.
 - Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
-- Settings for sound and music volume, screen shake, scanlines and fullscreen.
+- Settings for sound and march beat volume, screen shake, scanlines and fullscreen, and keys you can rebind.
 - All the art and sound are built into the program, so it is a single file to run.
 
 | The Hive Queen                          | Wave 3                                 |
@@ -31,6 +31,14 @@
 | High scores                            | Settings                       |
 | -------------------------------------- | ------------------------------ |
 | ![High scores](docs/high_scores.png)   | ![Settings](docs/settings.png) |
+
+| Controls                       |
+| ------------------------------ |
+| ![Controls](docs/controls.png) |
+
+## Download
+
+Each [release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest) has builds for Windows (x86_64), Linux (x86_64) and macOS (Apple Silicon). Unpack one and run `spaceinvaders` (`spaceinvaders.exe` on Windows); nothing to install. The builds aren't code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time. Each release lists SHA-256 checksums and build provenance you can check with `gh attestation verify`.
 
 ## Requirements
 
@@ -54,7 +62,7 @@ make run              # build and run
 make test             # build and run the unit tests
 ```
 
-Use `CC=clang` or `CC=gcc` to pick a compiler and `WERROR=1` to treat warnings as errors. Run `make clean` after switching compilers; `make distclean` also removes the downloaded raylib.
+Use `CC=clang` or `CC=gcc` to pick a compiler and `WERROR=1` to treat warnings as errors. The version in the menu and `--version` comes from the latest `v*` git tag, or `dev-<commit>` between releases; `VERSION=...` overrides it. Run `make clean` after switching compilers; `make distclean` also removes the downloaded raylib.
 
 On Windows, build from an [MSYS2](https://www.msys2.org/) MINGW64 shell with `pacman -S make mingw-w64-x86_64-gcc` installed. A MinGW-w64 compiler is detected automatically, and the build goes to `build/<mode>-windows/spaceinvaders.exe`.
 
@@ -63,16 +71,21 @@ On Windows, build from an [MSYS2](https://www.msys2.org/) MINGW64 shell with `pa
 ```sh
 make run                                   # open the main menu
 ./build/debug/spaceinvaders --wave 5       # jump straight to wave 5
+./build/debug/spaceinvaders --version      # print the version
 ```
+
+A game started with `--wave N` restarts at wave N from the pause menu and from Play again.
 
 Shoot every alien to clear a wave. Each kind is worth different points: darts 30, crabs 20, brutes 10, and the mothership 50 to 300. You have three ships and earn another every 5000 points. The game ends when you lose your last ship, or at once if the formation reaches the ground.
 
-| Keyboard                        | Gamepad              | Action                          |
+| Keyboard (default)              | Gamepad              | Action                          |
 | ------------------------------- | -------------------- | ------------------------------- |
 | left / right, `A` `D`           | d-pad / left stick   | move                            |
 | `Space` / `Z` / `J` / up        | A / X / right trigger | fire (hold to keep firing)     |
 | `Esc` / `P`                     | Start                | pause                           |
 | `F11` / `Alt+Enter`             |                      | toggle fullscreen               |
+
+**Settings > Controls** rebinds the keyboard: moving left, moving right, firing and pausing each take up to four keys. Pick a slot and press a key; `Delete` clears it, and binding a key another action uses moves it there. `Esc` always pauses, and `Enter`, `F11`, `Backspace` and `Delete` stay with the menus. The on-screen prompts show the keys you chose.
 
 Menus work with the mouse, the arrow keys and `Enter`, or a gamepad. The game pauses itself when the window loses focus.
 
@@ -85,7 +98,9 @@ Power-ups fall from shot aliens now and then, and always from the mothership:
 | Shield      | blocks one hit, for up to 15 seconds   |
 | Extra life  | one more ship (500 points if you have six) |
 
-Settings and high scores are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
+The march beat volume sets the four-note beat the formation marches to; the game has no other music.
+
+Settings, key bindings included, and high scores are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
 
 ## Project layout
 
@@ -102,7 +117,7 @@ tools/          the capture tool, the scripts that record docs/, and the
                 social preview renderer
 docs/           the screenshots and GIFs in this README
 site/           the GitHub Pages site
-.github/        the CI and Pages workflows
+.github/        the CI, release and Pages workflows
 ```
 
 The rules in `src/` never touch raylib, so `make test` runs them headless: marching and dropping, shooting and scoring, bunker damage, power-ups, the boss fight, wave progression, game over, and that a seeded game plays out the same every time.
@@ -117,7 +132,15 @@ make media
 
 This builds a capture version of the game (`make CAPTURE=1`) and runs each script in [`tools/media/`](tools/media) through it. Scripts press keys on given frames at a fixed 30 frames a second, can let the built-in autopilot play, and save screenshots and GIFs. Games use fixed seeds, so the recordings come out the same every time. It needs a display, and raylib built by `make` rather than a system copy, since it uses the GIF encoder in raylib's sources.
 
-`make social-preview` renders the repository's social preview image, `docs/social_preview.png`, from a moment in the first wave, with the game's own renderer. It needs a display too.
+`make social-preview` renders the repository's social preview image, `docs/social_preview.png`, from a moment in the first wave, with the game's own renderer. It needs a display too; `make social-preview-tool` only builds it, which CI checks.
+
+## Releasing
+
+Push a tag such as `v1.0.0` and the Release workflow builds and tests the game on Linux, macOS and Windows, then publishes the archives on a GitHub release with checksums, build provenance and that version's section of [CHANGELOG.md](CHANGELOG.md) as the notes. The website's download section picks up the new archives by itself.
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
 
 ## Website
 

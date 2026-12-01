@@ -23,5 +23,22 @@ The first version.
 - Particles, screen shake, score popups and emote bubbles.
 - A capture build that records the README screenshots and GIFs.
 - A website on GitHub Pages and a social preview image rendered by the game.
+- Rebindable keys for moving, firing and pausing, on a new Controls screen
+  in the settings; the on-screen prompts follow them.
+- A release workflow that publishes Windows, Linux and macOS builds with
+  checksums and build provenance when a version is tagged.
+- The version, from the git tag, on the main menu and with `--version`.
+
+### Changed
+
+- The Music volume setting is now called March beat, which is what it
+  sets; settings files with the old `music_volume` still load.
+- Restart and Play again keep the wave a game was started at with
+  `--wave`.
+
+### Fixed
+
+- Builds with recent Clang, which rejects arithmetic between enum
+  constants and floats.
 
 [Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/commits/main
