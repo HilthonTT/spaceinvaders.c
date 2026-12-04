@@ -201,6 +201,19 @@ static void test_invasion_ends_the_game(void) {
   EXPECT_EQ(game.phase, PHASE_GAME_OVER);
 }
 
+/* A ship won after the formation lands, such as from a shot still in the
+   air crossing an extra life score, does not bring the player back. */
+static void test_no_respawn_after_invasion(void) {
+  start_playing(&game, 8);
+  game.formation.y = (float)PLAYER_Y - 4.0f * (float)CELL_HEIGHT;
+  EXPECT(run_until(&game, IDLE, EVENT_INVADED, 3.0f));
+  game_give_power(&game, POWER_LIFE);
+  EXPECT_EQ(game.player.lives, 1);
+  run(&game, IDLE, 2.0f);
+  EXPECT_EQ(game.phase, PHASE_GAME_OVER);
+  EXPECT(!game_player_flying(&game));
+}
+
 static void test_wave_clear_and_next_wave(void) {
   start_playing(&game, 9);
   game_kill_all_aliens(&game);
@@ -390,6 +403,7 @@ int main(void) {
   RUN_TEST(test_respawn_is_safe);
   RUN_TEST(test_shield_absorbs_a_hit);
   RUN_TEST(test_invasion_ends_the_game);
+  RUN_TEST(test_no_respawn_after_invasion);
   RUN_TEST(test_wave_clear_and_next_wave);
   RUN_TEST(test_boss_fight);
   RUN_TEST(test_powerups);

@@ -193,6 +193,11 @@ float game_formation_bottom(const Game *g) {
   return bottom;
 }
 
+/* Whether the formation has reached the ground, which ends the game. */
+static bool formation_landed(const Game *g) {
+  return game_formation_bottom(g) >= (float)PLAYER_Y + 4.0f;
+}
+
 /* ---- Bunkers ---- */
 
 static void build_bunkers(Game *g) {
@@ -471,7 +476,9 @@ static void update_player(Game *g, GameInput in, float dt) {
     p->dead_timer -= dt;
     if (p->dead_timer <= 0.0f) {
       p->dead_timer = 0.0f;
-      if (p->lives <= 0) {
+      /* A ship won after the formation landed, from a shot still in the
+         air, cannot fly out under it. */
+      if (p->lives <= 0 || formation_landed(g)) {
         g->phase = PHASE_GAME_OVER;
         g->phase_time = 0.0f;
         emit(g, EVENT_GAME_OVER, p->x, (float)PLAYER_Y, g->score);
@@ -659,7 +666,7 @@ static void march(Game *g, float dt) {
   emit(g, EVENT_MARCH_STEP, 0.0f, 0.0f, f->steps % 4);
   aliens_erode_bunkers(g);
 
-  if (game_formation_bottom(g) >= (float)PLAYER_Y + 4.0f) {
+  if (formation_landed(g)) {
     g->player.lives = 0;
     g->player.dead_timer = RESPAWN_TIME;
     emit(g, EVENT_INVADED, g->player.x, (float)PLAYER_Y + 8.0f, 0);

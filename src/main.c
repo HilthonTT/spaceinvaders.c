@@ -51,8 +51,11 @@ unsigned app_seed(App *a) {
   if (a->fixed_seed) {
     return 1234u + counter * 7919u;
   }
+  /* Through a 64-bit integer: after about 71 minutes the microseconds no
+     longer fit in 32 bits, and converting such a double straight to
+     unsigned is undefined. */
   return (unsigned)time(NULL) ^ (counter * 2654435761u) ^
-         (unsigned)(GetTime() * 1e6);
+         (unsigned)(unsigned long long)(GetTime() * 1e6);
 }
 
 /* ---- Saved files ---- */

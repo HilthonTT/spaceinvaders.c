@@ -505,8 +505,11 @@ int input_binding_first(Binding binding) {
 
 void input_binding_keys(Binding binding, char *out, size_t size) {
   size_t used = 0;
+  if (size == 0) {
+    return;
+  }
   out[0] = '\0';
-  if (settings == NULL || size == 0) {
+  if (settings == NULL) {
     return;
   }
   for (int k = 0; k < SETTINGS_KEYS; k++) {

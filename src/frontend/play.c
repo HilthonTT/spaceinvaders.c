@@ -364,7 +364,11 @@ void play_update(App *a) {
     break;
   case OVERLAY_GAME_OVER: {
     move_cursor(a, &ps->cursor, OVER_COUNT);
-    int click = clicked_item(a, OVER_COUNT, OVER_TOP);
+    /* Clicks wait out the grace too: a finger held on the fire side of a
+       touch screen as the game ends can lift over a button. */
+    int click = ps->overlay_time > OVERLAY_GRACE
+                    ? clicked_item(a, OVER_COUNT, OVER_TOP)
+                    : -1;
     if (click >= 0) {
       over_choose(a, click);
       return;
