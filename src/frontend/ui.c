@@ -193,7 +193,7 @@ bool ui_button(App *app, const char *label, Rectangle rect, bool selected) {
   }
 
   bool lit = selected || hover;
-  bool pressed = hover && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+  bool pressed = hover && input_click_down();
   Rectangle r = rect;
   if (pressed) {
     r.y += UI_SCALE_F;
@@ -217,10 +217,19 @@ bool ui_button(App *app, const char *label, Rectangle rect, bool selected) {
   return hover;
 }
 
+/* Where the last click or tap started, in UI units. */
+static Vector2 press_at = {-1.0f, -1.0f};
+
+void ui_track_press(const App *app) {
+  if (input_click_pressed()) {
+    press_at = ui_mouse(app);
+  }
+}
+
 bool ui_clicked(const App *app, Rectangle rect) {
-  return input_device() == DEVICE_MOUSE &&
-         IsMouseButtonReleased(MOUSE_BUTTON_LEFT) &&
-         CheckCollisionPointRec(ui_mouse(app), rect);
+  return input_device() == DEVICE_MOUSE && input_click_released() &&
+         CheckCollisionPointRec(ui_mouse(app), rect) &&
+         CheckCollisionPointRec(press_at, rect);
 }
 
 void ui_bar(Rectangle rect, float fraction, Color color) {
@@ -449,6 +458,10 @@ float ui_hint(const Assets *assets, Prompt prompt, const char *label, float x,
 void ui_hints(const Assets *assets, const Prompt *prompts,
               const char *const *labels, int count, float cx, float y,
               float size, Color color) {
+  /* Keys and buttons mean nothing to someone playing by touch. */
+  if (input_touch_shown()) {
+    return;
+  }
   const float gap = 30.0f;
   float total = 0.0f;
   for (int i = 0; i < count; i++) {
@@ -461,8 +474,68 @@ void ui_hints(const Assets *assets, const Prompt *prompts,
   }
 }
 
+static const Color TOUCH_FILL = {10, 12, 30, 110};
+static const Color TOUCH_HELD = {255, 255, 255, 90};
+static const Color TOUCH_EDGE = {168, 182, 210, 170};
+static const Color TOUCH_MARK = {236, 240, 250, 215};
+static const Color TOUCH_FIRE_EDGE = {255, 214, 92, 200};
+
+/* A triangle pointing from c in direction (dx, dy), size across. */
+static void touch_arrow(Vector2 c, float dx, float dy, float size,
+                        Color color) {
+  Vector2 tip = {c.x + dx * size * 0.55f, c.y + dy * size * 0.55f};
+  Vector2 a = {c.x - dx * size * 0.35f - dy * size * 0.5f,
+               c.y - dy * size * 0.35f + dx * size * 0.5f};
+  Vector2 b = {c.x - dx * size * 0.35f + dy * size * 0.5f,
+               c.y - dy * size * 0.35f - dx * size * 0.5f};
+  /* raylib wants the corners counter-clockwise; either order draws. */
+  DrawTriangle(tip, a, b, color);
+  DrawTriangle(tip, b, a, color);
+}
+
+static void touch_button(Vector2 c, float r, bool held, Color edge) {
+  float rim = fmaxf(2.0f, floorf(r * 0.06f));
+  DrawCircleV(c, r, held ? TOUCH_HELD : TOUCH_FILL);
+  DrawRing(c, r - rim, r, 0.0f, 360.0f, 48, edge);
+}
+
+void ui_touch_controls(void) {
+  int w = GetScreenWidth();
+  int h = GetScreenHeight();
+  Vector2 c;
+  float r;
+
+  input_touch_place(TOUCH_LEFT, w, h, &c, &r);
+  touch_button(c, r, input_touch_held(TOUCH_LEFT), TOUCH_EDGE);
+  touch_arrow(c, -1.0f, 0.0f, r * 0.8f, TOUCH_MARK);
+
+  input_touch_place(TOUCH_RIGHT, w, h, &c, &r);
+  touch_button(c, r, input_touch_held(TOUCH_RIGHT), TOUCH_EDGE);
+  touch_arrow(c, 1.0f, 0.0f, r * 0.8f, TOUCH_MARK);
+
+  /* Fire: a shot leaving the cannon. */
+  input_touch_place(TOUCH_FIRE, w, h, &c, &r);
+  touch_button(c, r, input_touch_held(TOUCH_FIRE), TOUCH_FIRE_EDGE);
+  float bar = r * 0.16f;
+  DrawRectangleRec(
+      (Rectangle){c.x - bar / 2.0f, c.y - r * 0.12f, bar, r * 0.5f}, UI_ACCENT);
+  touch_arrow((Vector2){c.x, c.y - r * 0.3f}, 0.0f, -1.0f, r * 0.55f,
+              UI_ACCENT);
+
+  input_touch_place(TOUCH_PAUSE, w, h, &c, &r);
+  touch_button(c, r, input_touch_held(TOUCH_PAUSE), TOUCH_EDGE);
+  float bar_w = r * 0.22f;
+  float bar_h = r * 0.9f;
+  DrawRectangleRec(
+      (Rectangle){c.x - bar_w * 1.6f, c.y - bar_h / 2.0f, bar_w, bar_h},
+      TOUCH_MARK);
+  DrawRectangleRec(
+      (Rectangle){c.x + bar_w * 0.6f, c.y - bar_h / 2.0f, bar_w, bar_h},
+      TOUCH_MARK);
+}
+
 void ui_cursor(const App *app, bool show) {
-  if (!show || input_device() != DEVICE_MOUSE) {
+  if (!show || input_device() != DEVICE_MOUSE || input_touch_shown()) {
     return;
   }
   Vector2 m = ui_mouse(app);

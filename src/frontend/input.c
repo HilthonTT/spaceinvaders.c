@@ -1,5 +1,7 @@
 #include "input.h"
 
+#include "web.h"
+
 #include <math.h>
 #include <raylib.h>
 #include <stdio.h>
@@ -16,6 +18,23 @@ static bool stick_was[4];
 static char typed;
 static int key_pressed;
 static const Settings *settings;
+
+/* The touch controls held this frame and last frame. */
+static bool touch_now[TOUCH_COUNT];
+static bool touch_before[TOUCH_COUNT];
+static bool touch_enabled = false;
+static bool touch_shown = false;
+static float touch_scale = 1.0f;
+
+/* A tap so quick that the finger went down and up between two frames,
+   which raylib misses: it plays back as a press, then a release on the
+   next frame. */
+typedef enum {
+  TAP_NONE,
+  TAP_PRESS,
+  TAP_RELEASE,
+} QuickTap;
+static QuickTap quick_tap = TAP_NONE;
 
 void input_use_settings(const Settings *s) {
   settings = s;
@@ -85,27 +104,186 @@ static bool pad_direction(int pad, int d) {
   }
 }
 
+/* ---- Touch controls ---- */
+
+void input_enable_touch(bool enabled) {
+  touch_enabled = enabled;
+}
+
+bool input_touch_shown(void) {
+  return touch_shown;
+}
+
+void input_assume_touch(void) {
+  touch_shown = true;
+  device = DEVICE_MOUSE;
+}
+
+void input_set_touch_scale(float scale) {
+  touch_scale = scale > 0.0f ? scale : 1.0f;
+}
+
+/* The size the controls are built from: a share of the window's shorter
+   side, so they suit a thumb on a phone held either way, within limits in
+   page pixels so they stay a thumb's size on a tablet. */
+static float touch_unit(int w, int h) {
+  float side = (float)(w < h ? w : h) / touch_scale;
+  return fminf(fmaxf(side * 0.09f, 28.0f), 56.0f) * touch_scale;
+}
+
+void input_touch_place(TouchControl control, int w, int h, Vector2 *centre,
+                       float *radius) {
+  float u = touch_unit(w, h);
+  float margin = u * 0.7f;
+  float move = u * 1.25f;
+  float fw = (float)w;
+  float fh = (float)h;
+
+  switch (control) {
+  case TOUCH_LEFT:
+    *radius = move;
+    *centre = (Vector2){margin + move, fh - margin - move};
+    break;
+  case TOUCH_RIGHT:
+    *radius = move;
+    *centre = (Vector2){margin + move * 3.0f + u * 0.4f, fh - margin - move};
+    break;
+  case TOUCH_FIRE:
+    *radius = u * 1.6f;
+    *centre = (Vector2){fw - margin - *radius, fh - margin - *radius};
+    break;
+  case TOUCH_PAUSE:
+  case TOUCH_COUNT:
+    /* The top right corner, clear of the score and high score; the wave
+       number there is drawn under it only on screens the shape of the
+       playfield. */
+    *radius = u * 0.75f;
+    *centre = (Vector2){fw - margin - *radius, margin + *radius};
+    break;
+  }
+}
+
+float input_touch_band(int w, int h) {
+  Vector2 centre;
+  float radius;
+  input_touch_place(TOUCH_FIRE, w, h, &centre, &radius);
+  return (float)h - (centre.y - radius) + touch_unit(w, h) * 0.3f;
+}
+
+static bool in_circle(Vector2 p, Vector2 centre, float radius) {
+  float dx = p.x - centre.x;
+  float dy = p.y - centre.y;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+/* A finger anywhere on the left half of the window moves, toward the
+   nearer of the two buttons, so a thumb can slide between them; anywhere
+   on the right half fires. Big targets matter more than tidy ones when
+   the eyes are on the aliens. */
+static void update_touch(void) {
+  for (int i = 0; i < TOUCH_COUNT; i++) {
+    touch_before[i] = touch_now[i];
+    touch_now[i] = false;
+  }
+  if (!touch_enabled) {
+    return;
+  }
+
+  int w = GetScreenWidth();
+  int h = GetScreenHeight();
+  Vector2 left;
+  Vector2 right;
+  Vector2 pause;
+  float radius;
+  float pause_radius;
+  input_touch_place(TOUCH_LEFT, w, h, &left, &radius);
+  input_touch_place(TOUCH_RIGHT, w, h, &right, &radius);
+  input_touch_place(TOUCH_PAUSE, w, h, &pause, &pause_radius);
+  float split = (left.x + right.x) / 2.0f;
+
+  /* A quick tap was over before the frame began, so it counts where it
+     ended, which raylib leaves as the mouse position. */
+  int count = web_touch_count();
+  bool tapped = quick_tap == TAP_PRESS;
+  for (int t = 0; t < count + (tapped ? 1 : 0); t++) {
+    Vector2 p = t < count ? (Vector2){web_touch_x(t), web_touch_y(t)}
+                          : GetMousePosition();
+    if (in_circle(p, pause, pause_radius * 1.4f)) {
+      touch_now[TOUCH_PAUSE] = true;
+    } else if (p.x < (float)w / 2.0f) {
+      touch_now[p.x < split ? TOUCH_LEFT : TOUCH_RIGHT] = true;
+    } else {
+      touch_now[TOUCH_FIRE] = true;
+    }
+  }
+}
+
+bool input_touch_held(TouchControl control) {
+  return control >= 0 && control < TOUCH_COUNT && touch_now[control];
+}
+
+static bool touch_pressed(TouchControl control) {
+  return touch_now[control] && !touch_before[control];
+}
+
+bool input_click_pressed(void) {
+  return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || quick_tap == TAP_PRESS;
+}
+
+bool input_click_down(void) {
+  return IsMouseButtonDown(MOUSE_BUTTON_LEFT) || quick_tap == TAP_PRESS;
+}
+
+bool input_click_released(void) {
+  return IsMouseButtonReleased(MOUSE_BUTTON_LEFT) || quick_tap == TAP_RELEASE;
+}
+
+static void update_quick_tap(void) {
+  quick_tap = quick_tap == TAP_PRESS ? TAP_RELEASE : TAP_NONE;
+  bool raylib_saw = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) ||
+                    IsMouseButtonDown(MOUSE_BUTTON_LEFT) ||
+                    IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+  if (web_take_quick_taps() > 0 && quick_tap == TAP_NONE && !raylib_saw) {
+    quick_tap = TAP_PRESS;
+  }
+}
+
 void input_update(float dt) {
   int pad = gamepad();
+  update_quick_tap();
 
   key_pressed = GetKeyPressed();
   if (key_pressed != 0) {
     device = DEVICE_KEYBOARD;
   }
   Vector2 delta = GetMouseDelta();
-  if (fabsf(delta.x) + fabsf(delta.y) > 2.0f ||
-      IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+  bool mouse_moved = fabsf(delta.x) + fabsf(delta.y) > 2.0f;
+  if (mouse_moved || input_click_pressed()) {
     device = DEVICE_MOUSE;
   }
-  if (pad >= 0 && GetGamepadButtonPressed() != GAMEPAD_BUTTON_UNKNOWN) {
+  bool pad_used =
+      pad >= 0 && GetGamepadButtonPressed() != GAMEPAD_BUTTON_UNKNOWN;
+  if (pad_used) {
     device = DEVICE_GAMEPAD;
   }
+
+  /* A finger moves the mouse too, so only a mouse the browser saw move
+     ends touch play. */
+  if (web_touch_count() > 0 || quick_tap == TAP_PRESS) {
+    touch_shown = true;
+    device = DEVICE_MOUSE;
+  } else if (key_pressed != 0 || pad_used ||
+             (mouse_moved && web_cursor_on_page())) {
+    touch_shown = false;
+  }
+  update_touch();
 
   /* Held gamepad directions repeat like keys do. */
   for (int d = 0; d < 4; d++) {
     bool down = pad_direction(pad, d);
     if (down && pad >= 0 && !stick_was[d]) {
       device = DEVICE_GAMEPAD;
+      touch_shown = false;
     }
     repeat_fired[d] = false;
     if (!down) {
@@ -172,6 +350,7 @@ bool input_pressed(Action action) {
             IsGamepadButtonPressed(pad, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT));
   case ACTION_PAUSE:
     return IsKeyPressed(KEY_ESCAPE) || binding_active(BIND_PAUSE, true) ||
+           touch_pressed(TOUCH_PAUSE) ||
            (pad >= 0 &&
             IsGamepadButtonPressed(pad, GAMEPAD_BUTTON_MIDDLE_RIGHT));
   case ACTION_COUNT:
@@ -195,7 +374,14 @@ GameInput input_game(void) {
     move += 1.0f;
   }
 
-  bool fire = binding_active(BIND_FIRE, false);
+  if (touch_now[TOUCH_LEFT]) {
+    move -= 1.0f;
+  }
+  if (touch_now[TOUCH_RIGHT]) {
+    move += 1.0f;
+  }
+
+  bool fire = binding_active(BIND_FIRE, false) || touch_now[TOUCH_FIRE];
   if (pad >= 0) {
     if (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) {
       move -= 1.0f;

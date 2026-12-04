@@ -1,17 +1,18 @@
 name: Pages
 
 # Publishes site/ with the sprites, UI tiles, input prompts, screenshots and
-# GIFs it uses to https://hilthontt.github.io/spaceinvaders.c/.
+# GIFs it uses, and the game built for browsers in play/, to
+# https://hilthontt.github.io/spaceinvaders.c/.
 
 on:
   push:
     branches: [main]
     paths:
       - site/**
+      - src/**
+      - web/**
+      - assets/**
       - docs/**
-      - assets/ui/**
-      - assets/sprites/**
-      - assets/prompts/**
       - Makefile
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -31,6 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v5
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.10
+      - name: Build the game for browsers
+        run: make web WERROR=1
       - name: Assemble site
         run: make site
       - uses: actions/upload-pages-artifact@v3

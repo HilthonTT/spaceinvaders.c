@@ -875,9 +875,10 @@
       </div>
 
       <div class="actions">
+        <a class="btn lit" href="play/">PLAY IN YOUR BROWSER</a>
         <!-- The script names the visitor's system and, once there is a
              release, links its archive directly. -->
-        <a class="btn lit get" id="get" href="#download"
+        <a class="btn get" id="get" href="#download"
           ><svg
             class="get-icon"
             viewBox="0 0 7 8"
@@ -901,7 +902,7 @@
         <a href="#download">all downloads</a>
       </p>
       <p class="meta label">
-        WINDOWS &middot; MACOS &middot; LINUX &middot; C11 &middot; RAYLIB 5.5
+        BROWSER &middot; WINDOWS &middot; MACOS &middot; LINUX &middot; C11 &middot; RAYLIB 5.5
         &middot; MIT LICENSE
       </p>
     </header>
@@ -1287,7 +1288,10 @@ make run
 make BUILD=release
 
 <span class="c"># jump straight to the first boss</span>
-./build/release/spaceinvaders --wave 5</pre>
+./build/release/spaceinvaders --wave 5
+
+<span class="c"># browser build (needs Emscripten)</span>
+make web</pre>
         </div>
       </section>
 
@@ -1327,6 +1331,11 @@ make BUILD=release
               <img class="key" src="assets/prompts/key_enter.png" alt="Enter" />
             </dt>
             <dd>Menus, which work with the mouse and a gamepad too</dd>
+            <dt><span class="tag">TOUCH</span></dt>
+            <dd>
+              In the browser on a phone or tablet: hold the left side to move,
+              the right side to fire, and tap the top corner to pause
+            </dd>
           </dl>
         </div>
         <div class="start rebind">

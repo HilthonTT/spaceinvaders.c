@@ -209,12 +209,20 @@ static void finish_name(App *a) {
   open_overlay(a, OVERLAY_GAME_OVER);
 }
 
-static void update_name(App *a) {
+/* Steps the selected letter through NAME_CHARS, forward or back. */
+static void step_letter(App *a, int step) {
   PlayState *ps = &a->play;
   int n = (int)strlen(NAME_CHARS);
   char *c = &ps->name[ps->name_pos];
   const char *found = *c != '\0' ? strchr(NAME_CHARS, *c) : NULL;
   int index = found != NULL ? (int)(found - NAME_CHARS) : 0;
+  *c = NAME_CHARS[(index + step + n) % n];
+  assets_play(&a->assets, SFX_UI_MOVE);
+}
+
+static void update_name(App *a) {
+  PlayState *ps = &a->play;
+  char *c = &ps->name[ps->name_pos];
 
   char typed = input_typed();
   if (typed != 0) {
@@ -227,11 +235,9 @@ static void update_name(App *a) {
   }
 
   if (input_pressed(ACTION_UP)) {
-    *c = NAME_CHARS[(index + 1) % n];
-    assets_play(&a->assets, SFX_UI_MOVE);
+    step_letter(a, 1);
   } else if (input_pressed(ACTION_DOWN)) {
-    *c = NAME_CHARS[(index + n - 1) % n];
-    assets_play(&a->assets, SFX_UI_MOVE);
+    step_letter(a, -1);
   } else if (input_pressed(ACTION_LEFT) ||
              (IsKeyPressed(KEY_BACKSPACE) && ps->name_pos > 0)) {
     if (ps->name_pos > 0) {
@@ -508,10 +514,22 @@ static void draw_name_entry(App *a) {
   float y = panel.y + 180.0f;
   for (int i = 0; i < HIGHSCORE_NAME_LEN; i++) {
     Rectangle r = {x0 + (float)i * (slot + gap), y, slot, slot + 12.0f};
-    bool selected = i == ps->name_pos;
+    /* Above and below a slot step its letter, where the arrows are, so
+       initials can be picked with a mouse or a finger. */
+    Rectangle up = {r.x - 10.0f, r.y - 62.0f, slot + 20.0f, 58.0f};
+    Rectangle down = {r.x - 10.0f, r.y + r.height + 4.0f, slot + 20.0f, 58.0f};
+    Vector2 m = ui_mouse(a);
+    if (input_device() == DEVICE_MOUSE &&
+        (CheckCollisionPointRec(m, up) || CheckCollisionPointRec(m, down))) {
+      a->hovering = true;
+    }
     if (ui_clicked(a, r)) {
       ps->name_pos = i;
+    } else if (ui_clicked(a, up) || ui_clicked(a, down)) {
+      ps->name_pos = i;
+      step_letter(a, ui_clicked(a, up) ? 1 : -1);
     }
+    bool selected = i == ps->name_pos;
     ui_frame(&a->assets, selected ? TEX_BUTTON_LIT : TEX_BUTTON, r);
     char letter[2] = {ps->name[i], '\0'};
     ui_text_centered(letter, r.x + slot / 2 + 3.0f, r.y + 18.0f, 60,
@@ -524,8 +542,9 @@ static void draw_name_entry(App *a) {
     }
   }
 
-  ui_text_centered("Type a letter, or use up and down", UI_WIDTH_F / 2.0f,
-                   y + 132.0f, 20, UI_INK_DIM);
+  ui_text_centered(input_touch_shown() ? "Tap the arrows to change a letter"
+                                       : "Type a letter, or use up and down",
+                   UI_WIDTH_F / 2.0f, y + 132.0f, 20, UI_INK_DIM);
 
   ui_button(a, "Save", overlay_button(0, OVER_TOP),
             ps->name_pos == HIGHSCORE_NAME_LEN - 1);

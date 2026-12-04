@@ -7,6 +7,7 @@
 #include "textfile.h"
 #include "ui.h"
 #include "version.h"
+#include "web.h"
 
 #include <math.h>
 #include <raylib.h>
@@ -17,6 +18,10 @@
 
 #ifdef SPACEINVADERS_CAPTURE
 #include "capture.h"
+#endif
+
+#if WEB_BUILD
+#include <emscripten.h>
 #endif
 
 enum {
@@ -53,7 +58,10 @@ unsigned app_seed(App *a) {
 /* ---- Saved files ---- */
 
 static void data_dir(char *out, size_t size) {
-#if defined(_WIN32)
+#if WEB_BUILD
+  /* Mounted over the browser's storage by web_init. */
+  snprintf(out, size, "/spaceinvaders");
+#elif defined(_WIN32)
   const char *base = getenv("APPDATA");
   snprintf(out, size, "%s\\spaceinvaders", base != NULL ? base : ".");
 #else
@@ -104,6 +112,7 @@ void app_save_settings(App *a) {
       !textfile_write(a->settings_path, text)) {
     app_message(a, "Could not save settings");
   }
+  web_persist();
 }
 
 void app_save_scores(App *a) {
@@ -116,6 +125,7 @@ void app_save_scores(App *a) {
       !textfile_write(a->scores_path, text)) {
     app_message(a, "Could not save high scores");
   }
+  web_persist();
 }
 
 void app_save_stats(App *a) {
@@ -128,6 +138,7 @@ void app_save_stats(App *a) {
       !textfile_write(a->stats_path, text)) {
     app_message(a, "Could not save stats");
   }
+  web_persist();
 }
 
 void app_apply_settings(App *a) {
@@ -135,9 +146,15 @@ void app_apply_settings(App *a) {
       (float)a->settings.sfx_volume / (float)SETTINGS_VOLUME_MAX;
   a->assets.beat_volume =
       (float)a->settings.beat_volume / (float)SETTINGS_VOLUME_MAX;
+#if WEB_BUILD
+  if (a->settings.fullscreen != web_is_fullscreen()) {
+    web_set_fullscreen(a->settings.fullscreen);
+  }
+#else
   if (a->settings.fullscreen != IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
     ToggleBorderlessWindowed();
   }
+#endif
 }
 
 static void load_saved(App *a) {
@@ -159,18 +176,26 @@ static void load_saved(App *a) {
 /* ---- Frame ---- */
 
 /* Fits the canvas in the window, at a whole number scale when that wastes
-   little room, since pixel art looks best that way. */
+   little room, since pixel art looks best that way. On a screen held
+   upright and played by touch, the canvas goes above the touch controls
+   rather than under them. */
 static void layout_canvas(App *a) {
-  float w = (float)GetScreenWidth();
-  float h = (float)GetScreenHeight();
+  int sw = GetScreenWidth();
+  int sh = GetScreenHeight();
+  float w = (float)sw;
+  float h = (float)sh;
   float scale = fminf(w / VIEW_WIDTH_F, h / VIEW_HEIGHT_F);
   float whole = floorf(scale);
   if (whole >= 1.0f && whole / scale > 0.85f) {
     scale = whole;
   }
   a->scale = scale;
+  float room = h;
+  if (input_touch_shown() && sh > sw) {
+    room = fmaxf(VIEW_HEIGHT_F * scale, h - input_touch_band(sw, sh));
+  }
   a->offset = (Vector2){floorf((w - VIEW_WIDTH_F * scale) / 2),
-                        floorf((h - VIEW_HEIGHT_F * scale) / 2)};
+                        floorf((room - VIEW_HEIGHT_F * scale) / 2)};
 }
 
 /* Faint dark lines between the canvas rows, like an arcade monitor, and a
@@ -205,9 +230,18 @@ static void draw_message(App *a) {
   ui_text_centered(a->message, UI_WIDTH_F / 2.0f, r.y + 19.0f, 20, UI_INK);
 }
 
+/* Whether a wave is being played with nothing over it, which is when the
+   touch controls show and work. Menus and overlays are tapped instead. */
+static bool touch_playing(const App *a) {
+  return a->screen == SCREEN_PLAY && a->play.overlay == OVERLAY_NONE &&
+         !a->autoplay;
+}
+
 static void frame(App *a, bool capturing) {
-  layout_canvas(a);
+  input_enable_touch(touch_playing(a));
   input_update(a->dt);
+  layout_canvas(a);
+  ui_track_press(a);
   a->time += a->dt;
   a->message_time -= a->dt;
   a->hovering = false;
@@ -262,10 +296,15 @@ static void frame(App *a, bool capturing) {
   bool menu_open = !playing || a->play.overlay != OVERLAY_NONE;
 #ifdef SPACEINVADERS_CAPTURE
   ui_cursor(a, menu_open && (!capturing || capture_cursor()));
+#elif WEB_BUILD
+  ui_cursor(a, menu_open && web_cursor_on_page());
 #else
   ui_cursor(a, menu_open && IsCursorOnScreen());
 #endif
   ui_end();
+  if (touch_playing(a) && input_touch_shown()) {
+    ui_touch_controls();
+  }
 
 #ifdef SPACEINVADERS_CAPTURE
   if (capturing) {
@@ -277,8 +316,96 @@ static void frame(App *a, bool capturing) {
   EndDrawing();
 }
 
+/* ---- The browser ---- */
+
+#if WEB_BUILD
+/* Sharper than this costs a phone more than it shows. */
+static const double WEB_MAX_PIXEL_RATIO = 2.0;
+
+/* Fits the canvas to the browser window, drawn at the screen's own pixels
+   (up to WEB_MAX_PIXEL_RATIO per page pixel) so the pixel art stays crisp
+   on a phone, and shown at the window's size in page pixels. raylib's
+   touch positions and GLFW's mouse positions both allow for the
+   difference. The size goes to raylib through GLFW, which otherwise goes
+   on scaling mouse positions by the window size it last knew; raylib's
+   own resize handler resets the canvas to page pixels, which the next
+   frame puts right. */
+static void sync_window_size(void) {
+  static int synced_w = 0;
+  static int synced_h = 0;
+  static int synced_view_w = 0;
+  static int synced_view_h = 0;
+
+  int view_w = web_view_width();
+  int view_h = web_view_height();
+  if (view_w <= 0 || view_h <= 0) {
+    return;
+  }
+
+  double ratio = web_pixel_ratio();
+  if (ratio < 1.0) {
+    ratio = 1.0;
+  } else if (ratio > WEB_MAX_PIXEL_RATIO) {
+    ratio = WEB_MAX_PIXEL_RATIO;
+  }
+  int w = (int)(view_w * ratio + 0.5);
+  int h = (int)(view_h * ratio + 0.5);
+
+  if (w == synced_w && h == synced_h && view_w == synced_view_w &&
+      view_h == synced_view_h && w == GetScreenWidth() &&
+      h == GetScreenHeight()) {
+    return;
+  }
+
+  SetWindowSize(w, h);
+  /* After SetWindowSize, which clears the canvas's CSS size. */
+  web_show_canvas(view_w, view_h);
+  input_set_touch_scale((float)w / (float)view_w);
+  synced_w = w;
+  synced_h = h;
+  synced_view_w = view_w;
+  synced_view_h = view_h;
+}
+
+/* One frame of the browser build, which waits for the saved files to load
+   from the browser's storage before it starts. */
+static void web_frame(void *arg) {
+  static bool started = false;
+  static bool was_fullscreen = false;
+  App *a = arg;
+
+  sync_window_size();
+
+  if (!started) {
+    if (!web_storage_is_ready()) {
+      BeginDrawing();
+      ClearBackground((Color){6, 6, 16, 255});
+      EndDrawing();
+      return;
+    }
+    load_saved(a);
+    /* A page may only go fullscreen when the player asks. */
+    a->settings.fullscreen = false;
+    app_apply_settings(a);
+    started = true;
+  }
+
+  /* Escape leaves fullscreen without the game seeing it, and the browser
+     may refuse to go fullscreen at all. */
+  bool fullscreen = web_is_fullscreen();
+  if ((was_fullscreen && !fullscreen) || web_fullscreen_refused()) {
+    a->settings.fullscreen = false;
+  }
+  was_fullscreen = fullscreen;
+
+  a->dt = fminf(GetFrameTime(), 0.1f);
+  frame(a, false);
+}
+#endif
+
 /* ---- Start up ---- */
 
+#if !WEB_BUILD
 static void set_icon(void) {
   Image sheet = LoadImageFromMemory(".png", ASSET_ALIENS_PNG,
                                     (int)sizeof(ASSET_ALIENS_PNG));
@@ -290,6 +417,7 @@ static void set_icon(void) {
   UnloadImage(icon);
   UnloadImage(sheet);
 }
+#endif
 
 static void usage(void) {
   fprintf(stderr, "usage: spaceinvaders [--wave N] [--version]\n");
@@ -434,7 +562,14 @@ int main(int argc, char **argv) {
      nothing. */
   if (options.capture == NULL) {
     make_paths(&app);
+#if WEB_BUILD
+    /* The saved files load from the browser's storage once the game runs;
+       see web_frame. */
+    app.settings = settings_default();
+    app.scores = highscores_default();
+#else
     load_saved(&app);
+#endif
   } else {
     app.settings = settings_default();
     app.scores = highscores_default();
@@ -444,12 +579,22 @@ int main(int argc, char **argv) {
   SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
   SetTraceLogLevel(LOG_WARNING);
   InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Void Invaders");
-  SetWindowMinSize(MIN_WIDTH, MIN_HEIGHT);
   SetExitKey(KEY_NULL);
+#if !WEB_BUILD
+  /* In the browser the canvas fills the page, and raylib would keep it at
+     least this size, so on a phone it would run off the screen. The game
+     fits any size. */
+  SetWindowMinSize(MIN_WIDTH, MIN_HEIGHT);
+  /* The game draws its own cursor. In the browser, HideCursor locks the
+     pointer and freezes the mouse position, so the page hides it
+     instead. */
   HideCursor();
+  /* The page has its own icon. */
   set_icon();
+  /* In the browser, frames follow the display's own rate. */
   int hz = GetMonitorRefreshRate(GetCurrentMonitor());
   SetTargetFPS(hz > 0 ? hz : 60);
+#endif
 
   input_use_settings(&app.settings);
   app.canvas = LoadRenderTexture(VIEW_WIDTH, VIEW_HEIGHT);
@@ -469,6 +614,16 @@ int main(int argc, char **argv) {
   }
 #endif
 
+#if WEB_BUILD
+  /* The browser runs the frames; main returns, and the game keeps
+     going. */
+  web_init();
+  if (web_touch_screen()) {
+    input_assume_touch();
+  }
+  emscripten_set_main_loop_arg(web_frame, &app, 0, true);
+  return EXIT_SUCCESS;
+#else
   while (!app.quit && !WindowShouldClose()) {
     app.dt = fminf(GetFrameTime(), 0.1f);
 #ifdef SPACEINVADERS_CAPTURE
@@ -492,4 +647,5 @@ int main(int argc, char **argv) {
   assets_unload(&app.assets);
   CloseWindow();
   return EXIT_SUCCESS;
+#endif
 }

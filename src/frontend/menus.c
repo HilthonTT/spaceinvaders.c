@@ -5,6 +5,7 @@
 #include "render.h"
 #include "ui.h"
 #include "version.h"
+#include "web.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -17,6 +18,8 @@ enum {
   MENU_SETTINGS,
   MENU_QUIT,
   MENU_COUNT,
+  /* A page cannot close itself, so in the browser there is no Quit. */
+  MENU_SHOWN = WEB_BUILD ? MENU_QUIT : MENU_COUNT,
 };
 
 enum {
@@ -131,8 +134,8 @@ static void menu_choose(App *a, int item) {
 }
 
 static void update_menu(App *a) {
-  move_cursor(a, &a->menu_cursor, MENU_COUNT);
-  for (int i = 0; i < MENU_COUNT; i++) {
+  move_cursor(a, &a->menu_cursor, MENU_SHOWN);
+  for (int i = 0; i < MENU_SHOWN; i++) {
     if (ui_clicked(a, menu_button(i))) {
       menu_choose(a, i);
       return;
@@ -179,7 +182,7 @@ static void draw_menu(App *a) {
                          (Color){4, 4, 16, 120}, (Color){4, 4, 16, 0});
 
   draw_title(a);
-  for (int i = 0; i < MENU_COUNT; i++) {
+  for (int i = 0; i < MENU_SHOWN; i++) {
     if (ui_button(a, MENU_ITEMS[i], menu_button(i), a->menu_cursor == i)) {
       a->menu_cursor = i;
     }
@@ -376,22 +379,12 @@ static void section(const char *title, float x, float y) {
   DrawRectangle((int)x, (int)(y + 39.0f), 297, 3, (Color){81, 95, 107, 255});
 }
 
-static void draw_help(App *a) {
-  const Assets *s = &a->assets;
-  Rectangle p = HELP_PANEL;
-  ui_header_panel(s, p, "HOW TO PLAY");
-
-  float top = p.y + 70.0f;
-  float col1 = p.x + 48.0f;
-  float col2 = p.x + 384.0f;
-  float col3 = p.x + 728.0f;
-
-  /* Controls. */
-  section("CONTROLS", col1, top);
-  struct {
+/* The controls on the help screen, as keys or gamepad buttons. */
+static void draw_help_keys(const Assets *s, float col1, float top) {
+  static const struct {
     Prompt prompt;
     const char *label;
-  } controls[] = {
+  } CONTROLS[] = {
       {PROMPT_MOVE, "Move"},
       {PROMPT_FIRE, "Fire (hold)"},
       {PROMPT_PAUSE, "Pause"},
@@ -399,8 +392,8 @@ static void draw_help(App *a) {
   for (int i = 0; i < 3; i++) {
     float y = top + 54.0f + (float)i * 62.0f;
     /* Rebound keys can need two keycaps, so the label follows them. */
-    float w = ui_prompt(s, controls[i].prompt, col1, y, 48.0f);
-    ui_text(controls[i].label, col1 + fmaxf(66.0f, w + 14.0f), y + 9.0f, 30,
+    float w = ui_prompt(s, CONTROLS[i].prompt, col1, y, 48.0f);
+    ui_text(CONTROLS[i].label, col1 + fmaxf(66.0f, w + 14.0f), y + 9.0f, 30,
             UI_INK);
   }
   /* Every key bound, which Settings > Controls changes. */
@@ -422,6 +415,36 @@ static void draw_help(App *a) {
     ui_text(line, col1, top + 266.0f + (float)i * 30.0f, 20, UI_INK_DIM);
   }
   ui_text("Change keys in Settings.", col1, top + 326.0f, 20, UI_INK_DIM);
+}
+
+static void draw_help(App *a) {
+  const Assets *s = &a->assets;
+  Rectangle p = HELP_PANEL;
+  ui_header_panel(s, p, "HOW TO PLAY");
+
+  float top = p.y + 70.0f;
+  float col1 = p.x + 48.0f;
+  float col2 = p.x + 384.0f;
+  float col3 = p.x + 728.0f;
+
+  /* Controls. */
+  section("CONTROLS", col1, top);
+  if (input_touch_shown()) {
+    static const char *const TOUCH[][2] = {
+        {"Move", "Hold the left side"},
+        {"Fire", "Hold the right side"},
+        {"Pause", "Tap the top corner"},
+    };
+    for (int i = 0; i < 3; i++) {
+      float y = top + 54.0f + (float)i * 62.0f;
+      ui_text(TOUCH[i][0], col1, y, 30, UI_INK);
+      ui_text(TOUCH[i][1], col1, y + 34.0f, 20, UI_INK_DIM);
+    }
+    ui_text("Keys and gamepads", col1, top + 266.0f, 20, UI_INK_DIM);
+    ui_text("work too.", col1, top + 296.0f, 20, UI_INK_DIM);
+  } else {
+    draw_help_keys(s, col1, top);
+  }
 
   /* Enemies. */
   section("ENEMIES", col2, top);
@@ -749,7 +772,7 @@ static void read_rebind(App *a) {
     if (input_pad_pressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) {
       assets_play(&a->assets, SFX_UI_BACK);
       a->rebinding = false;
-    } else if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    } else if (input_click_pressed()) {
       a->rebinding = false;
     }
     return;

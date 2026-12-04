@@ -28,6 +28,13 @@ The first version.
 - A release workflow that publishes Windows, Linux and macOS builds with
   checksums and build provenance when a version is tagged.
 - The version, from the git tag, on the main menu and with `--version`.
+- Play in the browser: `make web` builds the game with Emscripten, and the
+  website serves it at `/play/`. Settings, high scores and stats are kept
+  in the browser's storage.
+- Play on a phone or tablet: the game fills the screen and stays sharp,
+  menus take taps, and touch buttons to move, fire and pause show during a
+  wave. Held upright, the playfield moves above the buttons. High score
+  initials can be picked by tapping or clicking the arrows.
 - Easy, normal and hard difficulties, set in the settings: easy gives four
   ships, slower marching and less fire, hard two ships and the opposite.
   High scores record the difficulty and the table tags easy and hard ones.

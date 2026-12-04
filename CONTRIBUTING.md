@@ -15,6 +15,7 @@ make test
 make BUILD=sanitize test
 make format-check
 make tidy
+make web WERROR=1     # needs Emscripten's emcc
 ```
 
 `make format` rewrites sources using the project `.clang-format`.
@@ -28,7 +29,8 @@ make tidy
 - The game never reads the clock or the frontend: it advances by the `dt` it is given and reports what happened through `game->events`, which the frontend turns into sound and effects.
 - Assets in `assets/` are embedded as `ASSET_<FILE_NAME>` byte arrays in the generated `assets_data.h`; adding a file there is enough to embed it.
 - If a change alters what the game looks like, run `make media` to refresh the README screenshots and GIFs, and `make social-preview` if it shows in the social preview. Both need a display.
-- The website lives in `site/`. Preview it with `make site && python3 -m http.server -d build/site`; it is published by the Pages workflow when merged to `main`.
+- The website lives in `site/`. Preview it with `make web && make site && python3 -m http.server -d build/site`; it is published by the Pages workflow when merged to `main`.
+- The browser build's page and JavaScript glue live in `web/`, and `src/frontend/web.c` is the C side. Check frontend changes there with `make web WERROR=1` (needs Emscripten), and on a phone or the browser's device mode if they touch input or layout.
 - Releases are cut by pushing a `v*` tag; see the README. Add the version's section to `CHANGELOG.md` first, since the release notes come from it.
 - Arithmetic between an enum constant and a float is an error in recent Clang. Use the `_F` float constants in `app.h` and `ui.h`, or cast with `(float)`.
 

@@ -87,8 +87,14 @@ void ui_ribbon(const Assets *assets, const char *text, float cx, float y);
    it, and marks the pointer as hovering. */
 bool ui_button(App *app, const char *label, Rectangle rect, bool selected);
 
-/* True when the left mouse button was released over rect this frame. */
+/* True when the left mouse button was released over rect this frame,
+   having been pressed over it too. */
 bool ui_clicked(const App *app, Rectangle rect);
+
+/* Notes where a click or tap starts, so ui_clicked only takes one that
+   starts and ends on the same thing. Call once a frame, after
+   input_update. */
+void ui_track_press(const App *app);
 
 /* A pixel arrow pointing left (dir -1), right (1), up (-2) or down (2),
    centred on (cx, cy). */
@@ -122,5 +128,8 @@ void ui_hints(const Assets *assets, const Prompt *prompts,
 
 /* The mouse pointer, when the mouse is in use. */
 void ui_cursor(const App *app, bool show);
+
+/* The touch controls, over the whole window, outside the UI layer. */
+void ui_touch_controls(void);
 
 #endif

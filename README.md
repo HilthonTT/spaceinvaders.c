@@ -2,7 +2,7 @@
 
 **Void Invaders**, a fixed-screen arcade shooter written in C11 with [raylib](https://www.raylib.com/).
 
-**Website:** <https://hilthontt.github.io/spaceinvaders.c/> · **Download:** [latest release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest)
+**Website:** <https://hilthontt.github.io/spaceinvaders.c/> · **Play:** [in your browser](https://hilthontt.github.io/spaceinvaders.c/play/) · **Download:** [latest release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest)
 
 ![The first wave, played by the built-in autopilot](docs/gameplay.gif)
 
@@ -39,6 +39,8 @@
 
 ## Download
 
+[Play it in your browser](https://hilthontt.github.io/spaceinvaders.c/play/), nothing to install, on a computer or a phone. On a touch screen, buttons appear once a wave starts: hold the left side to move, the right side to fire, and tap the top corner to pause; turn a phone sideways for the biggest view. Your settings, high scores and stats are kept in the browser.
+
 Each [release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest) has builds for Windows (x86_64), Linux (x86_64) and macOS (Apple Silicon). Unpack one and run `spaceinvaders` (`spaceinvaders.exe` on Windows); nothing to install. The builds aren't code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time. Each release lists SHA-256 checksums and build provenance you can check with `gh attestation verify`.
 
 ## Requirements
@@ -61,7 +63,10 @@ make BUILD=release    # optimized build -> build/release/spaceinvaders
 make BUILD=sanitize   # ASan + UBSan build
 make run              # build and run
 make test             # build and run the unit tests
+make web              # browser build -> build/release-web/spaceinvaders.html
 ```
+
+`make web` needs [Emscripten](https://emscripten.org/docs/getting_started/downloads.html)'s `emcc` on the `PATH`. Browsers will not run it from a `file://` URL, so serve the folder, for example with `python3 -m http.server -d build/release-web`, and open `spaceinvaders.html`. In the browser there is no Quit, and Fullscreen fills the screen with the page.
 
 Use `CC=clang` or `CC=gcc` to pick a compiler and `WERROR=1` to treat warnings as errors. The version in the menu and `--version` comes from the latest `v*` git tag, or `dev-<commit>` between releases; `VERSION=...` overrides it. Run `make clean` after switching compilers; `make distclean` also removes the downloaded raylib.
 
@@ -111,7 +116,7 @@ Easy and hard scores are tagged in the high score table, so the table stays fair
 
 The march beat volume sets the four-note beat the formation marches to; the game has no other music.
 
-Settings, key bindings included, high scores and stats are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows.
+Settings, key bindings included, high scores and stats are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows. In the browser they are kept in the browser's storage for the site.
 
 ## Project layout
 
@@ -127,6 +132,7 @@ assets/         sprite sheets, UI tiles, input prompts and sounds,
 tests/          unit tests for everything under src/ except the frontend
 tools/          the capture tool, the scripts that record docs/, and the
                 social preview renderer
+web/            the page and browser glue for the web build
 docs/           the screenshots and GIFs in this README
 site/           the GitHub Pages site
 .github/        the CI, release and Pages workflows
@@ -156,10 +162,10 @@ git tag v1.0.0 && git push origin v1.0.0
 
 ## Website
 
-The site in [`site/`](site) is published to GitHub Pages by the Pages workflow whenever it, `docs/` or the sprites and UI tiles change. `make site` assembles it in `build/site`; to preview it:
+The site in [`site/`](site) is published to GitHub Pages by the Pages workflow whenever it, the game, `docs/` or the sprites and UI tiles change. The workflow builds the game with `make web` too, and `make site` puts that build in `play/`. `make site` assembles it all in `build/site`; to preview it:
 
 ```sh
-make site && python3 -m http.server -d build/site
+make web && make site && python3 -m http.server -d build/site
 ```
 
 ## Contributing

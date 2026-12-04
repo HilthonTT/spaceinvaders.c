@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#060610">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Void Invaders</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #060610;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      /* On phones the page neither scrolls, zooms nor selects text: every
+         touch goes to the game. */
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* The game draws its own cursor. */
+    canvas {
+      display: block;
+      outline: none;
+      cursor: none;
+      touch-action: none;
+    }
+
+    #status {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.25rem;
+      background: #060610;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="-1"></canvas>
+  <div id="status">Loading Void Invaders…</div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    // Keys the game uses that browsers would otherwise act on: fullscreen
+    // (F11, which the game toggles itself), quick find (/ and ' in
+    // Firefox), which can be bound to controls, and the keys that scroll.
+    window.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (['F11', '/', "'", ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft',
+           'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Tab',
+           'Backspace'].includes(event.key)) {
+        event.preventDefault();
+      }
+    });
+
+    // make site replaces this with the commit the build came from, and adds
+    // it to the address of every file the game loads, so a browser never
+    // runs the game with files cached from an earlier deploy.
+    const build = "__SPACEINVADERS_BUILD__";
+
+    var Module = {
+      canvas: canvas,
+      locateFile: (path, prefix) =>
+        prefix + path + (build.startsWith("__") ? "" : "?v=" + build),
+      onRuntimeInitialized: () => {
+        status.remove();
+        canvas.focus();
+      },
+      setStatus: (text) => {
+        if (status.isConnected && text) {
+          status.textContent = text;
+        }
+      },
+    };
+
+    window.addEventListener('error', () => {
+      if (status.isConnected) {
+        status.textContent = 'Void Invaders could not start in this browser.';
+      }
+    });
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>
