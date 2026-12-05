@@ -82,6 +82,35 @@ static void test_small_buffer(void) {
   EXPECT(!stats_format(&s, text, sizeof(text)));
 }
 
+static void test_best_combo_is_kept(void) {
+  Stats s = {0};
+  finished_game(3, 1200);
+  game.best_combo = 30;
+  stats_record(&s, &game, true);
+  game.best_combo = 12;
+  stats_record(&s, &game, true);
+  EXPECT_EQ(s.best_combo, 30);
+}
+
+static void test_daily_best(void) {
+  Stats s = {0};
+  EXPECT(stats_record_daily(&s, 20261205, 900));
+  EXPECT(!stats_record_daily(&s, 20261205, 500));
+  EXPECT_EQ(s.daily_best, 900);
+  EXPECT(stats_record_daily(&s, 20261205, 1500));
+  EXPECT_EQ(s.daily_best, 1500);
+  /* A new day starts over, even with a lower score. */
+  EXPECT(stats_record_daily(&s, 20261206, 100));
+  EXPECT_EQ(s.daily_date, 20261206);
+  EXPECT_EQ(s.daily_best, 100);
+
+  char text[512];
+  EXPECT(stats_format(&s, text, sizeof(text)));
+  Stats back = stats_parse(text);
+  EXPECT_EQ(back.daily_date, 20261206);
+  EXPECT_EQ(back.daily_best, 100);
+}
+
 int main(void) {
   RUN_TEST(test_record_adds_up);
   RUN_TEST(test_best_wave_only_from_the_start);
@@ -89,5 +118,7 @@ int main(void) {
   RUN_TEST(test_round_trip);
   RUN_TEST(test_bad_lines_are_ignored);
   RUN_TEST(test_small_buffer);
+  RUN_TEST(test_best_combo_is_kept);
+  RUN_TEST(test_daily_best);
   return TEST_REPORT();
 }

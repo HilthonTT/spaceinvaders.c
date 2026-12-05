@@ -41,6 +41,27 @@ The first version.
 - Lasting stats on a second page of the high scores screen: games played,
   best wave, total score, aliens, motherships and Hive Queens destroyed,
   hits and shots, and time played, saved in `stats.txt`.
+- A score multiplier: every eight hits in a row raise it, up to x4, and a
+  miss or a lost ship resets it. A spread volley only breaks it if none of
+  its shots hit. The HUD shows the multiplier and the run, and the game
+  over summary and stats keep the best combo.
+- Grazes: an alien bullet that passes close by without hitting scores
+  points.
+- Aliens shot close to the bunkers are worth double.
+- Graded wave bonuses: on top of the clear bonus, extra for losing no
+  ships, for a quick clear and for good accuracy, listed as the wave ends.
+- Diving aliens: from wave 2, darts and crabs break formation, loop out and
+  swoop at the ship, firing once on the way, then come back in from the
+  top. Shot while diving they are worth double; one that rams the ship
+  costs a life.
+- Armoured brutes on the front row from wave 3 (wave 6 on easy), which
+  take two hits and glow red once cracked, and crabs that sometimes fire a
+  three-way spread from wave 4.
+- A warning when one alien is left, which then dives twice as often.
+- A short freeze on big hits: the last alien of a wave, a mothership, the
+  Hive Queen and the ship.
+- A daily run on the main menu: the same seed for everyone on the same day,
+  at normal difficulty, with the day's best score kept and shown.
 
 ### Changed
 

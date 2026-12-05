@@ -83,6 +83,12 @@ WaveInfo waves_get(int wave, Difficulty difficulty) {
       .fire_interval = fmaxf(1.1f - 0.07f * (float)capped, 0.4f),
       .bullets_max = 3 + capped / 2,
       .boss_hp = 40 + 25 * bosses_before,
+      .dive_interval =
+          wave >= 2 ? fmaxf(7.0f - 0.5f * (float)capped, 2.5f) : 0.0f,
+      .divers_max = wave >= 2 ? 1 + capped / 4 : 0,
+      .brute_hp = wave >= 3 ? 2 : 1,
+      .crab_spread =
+          wave >= 4 ? fminf(0.1f + 0.03f * (float)capped, 0.3f) : 0.0f,
   };
 
   switch (difficulty) {
@@ -91,12 +97,17 @@ WaveInfo waves_get(int wave, Difficulty difficulty) {
     info.fire_interval *= 1.5f;
     info.bullets_max = info.bullets_max > 2 ? info.bullets_max - 1 : 2;
     info.boss_hp = info.boss_hp * 3 / 4;
+    info.dive_interval *= 1.5f;
+    info.brute_hp = wave >= 6 ? 2 : 1;
+    info.crab_spread *= 0.5f;
     break;
   case DIFFICULTY_HARD:
     info.step_interval *= 0.85f;
     info.fire_interval *= 0.7f;
     info.bullets_max += 2;
     info.boss_hp = info.boss_hp * 5 / 4;
+    info.dive_interval *= 0.7f;
+    info.divers_max += wave >= 2 ? 1 : 0;
     break;
   case DIFFICULTY_NORMAL:
   case DIFFICULTY_COUNT:

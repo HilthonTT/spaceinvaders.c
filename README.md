@@ -8,6 +8,9 @@
 
 - A marching alien formation that speeds up as it thins out, drops a row at each edge, and wins if it lands.
 - Three kinds of alien with their own shots, a mothership that drifts over for bonus points, and the Hive Queen, a boss that attacks every fifth wave.
+- Darts and crabs that break formation and dive at you, and armoured brutes on the front row in later waves.
+- A score multiplier for hits in a row, points for grazing past bullets and for close kills, and graded bonuses for clearing a wave quickly, accurately and without losing a ship.
+- A daily run with the same seed for everyone that day.
 - Four formations (block, chevron, fortress and checker), each wave harder than the last.
 - Bunkers that erode pixel by pixel, from your shots, theirs, and aliens marching through them.
 - Power-ups: rapid fire, spread shot, a shield and extra ships.

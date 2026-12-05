@@ -30,6 +30,20 @@ static const float UFO_DEATH_LENGTH = 0.7f;
 static const float POWERUP_SPEED = 38.0f;
 static const float DROP_CHANCE = 0.05f;
 
+/* Diving aliens. */
+static const float DIVE_LOOP_TIME = 0.6f;
+static const float DIVE_LOOP_RADIUS = 10.0f;
+static const float DIVE_SPEED = 105.0f;
+static const float DIVE_ACCEL = 220.0f;
+static const float DIVE_STEER = 70.0f;
+static const float DIVE_RETURN_SPEED = 95.0f;
+/* Where a diving alien fires its one shot. */
+static const float DIVE_FIRE_Y = 110.0f;
+
+/* Par for the speed bonus, in seconds of play. */
+static const float PAR_TIME = 60.0f;
+static const float BOSS_PAR_TIME = 60.0f;
+
 static const float BOSS_TOP = 64.0f;
 static const float BOSS_ENTER_SPEED = 30.0f;
 static const float BOSS_DEATH_LENGTH = 2.0f;
@@ -56,6 +70,60 @@ static void add_score(Game *g, int points) {
       emit(g, EVENT_EXTRA_LIFE, g->player.x, (float)PLAYER_Y, 0);
     }
   }
+}
+
+static int multiplier_for(int combo) {
+  int m = 1 + combo / COMBO_STEP;
+  return m < MULTIPLIER_MAX ? m : MULTIPLIER_MAX;
+}
+
+int game_multiplier(const Game *g) {
+  return multiplier_for(g->combo);
+}
+
+static void break_combo(Game *g, float x, float y) {
+  if (g->combo >= COMBO_STEP) {
+    emit(g, EVENT_COMBO_LOST, x, y, g->combo);
+  }
+  g->combo = 0;
+}
+
+/* A shot of the player's hit something worth points. */
+static void count_hit(Game *g, Bullet *b) {
+  g->hits++;
+  g->wave_hits++;
+  int before = game_multiplier(g);
+  g->combo++;
+  if (g->combo > g->best_combo) {
+    g->best_combo = g->combo;
+  }
+  int after = game_multiplier(g);
+  if (after > before) {
+    emit(g, EVENT_COMBO_UP, g->player.x, (float)PLAYER_Y, after);
+  }
+  /* The rest of its volley cannot break the combo now. */
+  for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
+    if (g->player_bullets[i].active &&
+        g->player_bullets[i].volley == b->volley) {
+      g->player_bullets[i].volley_hit = true;
+    }
+  }
+}
+
+/* A shot of the player's was lost without hitting anything. The combo
+   breaks if it was the last of a volley that hit nothing. */
+static void count_miss(Game *g, Bullet *b) {
+  b->active = false;
+  if (b->volley_hit) {
+    return;
+  }
+  for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
+    const Bullet *o = &g->player_bullets[i];
+    if (o->active && o->volley == b->volley) {
+      return;
+    }
+  }
+  break_combo(g, b->x, fmaxf(b->y, 12.0f));
 }
 
 float game_phase_length(GamePhase phase) {
@@ -134,6 +202,16 @@ float game_cell_y(const Game *g, int row) {
   return g->formation.y + ((float)row + 0.5f) * (float)CELL_HEIGHT;
 }
 
+float game_alien_x(const Game *g, int row, int col) {
+  const Alien *a = &g->aliens[row][col];
+  return a->state == ALIEN_DIVING ? a->x : game_cell_x(g, col);
+}
+
+float game_alien_y(const Game *g, int row, int col) {
+  const Alien *a = &g->aliens[row][col];
+  return a->state == ALIEN_DIVING ? a->y : game_cell_y(g, row);
+}
+
 static float alien_width(AlienKind kind) {
   switch (kind) {
   case ALIEN_DART:
@@ -150,7 +228,8 @@ static float alien_width(AlienKind kind) {
 Box game_alien_box(const Game *g, int row, int col) {
   float w = alien_width(g->aliens[row][col].kind);
   float h = 13.0f;
-  return (Box){game_cell_x(g, col) - w / 2, game_cell_y(g, row) - h / 2, w, h};
+  return (Box){game_alien_x(g, row, col) - w / 2,
+               game_alien_y(g, row, col) - h / 2, w, h};
 }
 
 Box game_player_box(const Game *g) {
@@ -317,6 +396,9 @@ static void start_wave(Game *g, int wave) {
   g->wave = wave;
   g->info = waves_get(wave, g->difficulty);
   g->phase_time = 0.0f;
+  g->wave_shots = 0;
+  g->wave_hits = 0;
+  g->wave_ships_lost = 0;
   /* Power-ups still falling carry over, such as the boss's extra life. */
   clear_bullets(g);
   memset(g->aliens, 0, sizeof(g->aliens));
@@ -332,6 +414,7 @@ static void start_wave(Game *g, int wave) {
       .dir = 1,
       .step_timer = g->info.step_interval,
       .fire_timer = 1.5f,
+      .dive_timer = 2.0f + g->info.dive_interval,
   };
 
   if (g->info.boss) {
@@ -349,10 +432,15 @@ static void start_wave(Game *g, int wave) {
       }
       /* Warp in from the bottom row up, sweeping across. */
       int order = (FORMATION_ROWS - 1 - r) * FORMATION_COLUMNS + c;
+      AlienKind kind = kind_from_char(row[c]);
       g->aliens[r][c] = (Alien){
-          .kind = kind_from_char(row[c]),
+          .kind = kind,
           .state = ALIEN_SPAWNING,
           .timer = -SPAWN_STAGGER * (float)order,
+          /* The brutes on the front row wear the armour. */
+          .hp = kind == ALIEN_BRUTE && r == FORMATION_ROWS - 1
+                    ? g->info.brute_hp
+                    : 1,
       };
       g->formation.total++;
     }
@@ -424,6 +512,7 @@ static void fire_player(Game *g) {
   }
 
   static const float SPREAD_VX[] = {-70.0f, 0.0f, 70.0f};
+  g->volleys++;
   for (int i = 0; i < shots; i++) {
     Bullet *b = free_bullet(g->player_bullets, PLAYER_BULLETS_MAX);
     if (b == NULL) {
@@ -436,8 +525,10 @@ static void fire_player(Game *g) {
         .y = (float)PLAYER_Y,
         .vx = spread ? SPREAD_VX[i] : 0.0f,
         .vy = -PLAYER_BULLET_SPEED,
+        .volley = g->volleys,
     };
     g->shots++;
+    g->wave_shots++;
   }
   p->cooldown = p->rapid > 0.0f ? RAPID_COOLDOWN : FIRE_COOLDOWN;
   emit(g, EVENT_PLAYER_SHOOT, p->x, (float)PLAYER_Y, shots);
@@ -456,6 +547,8 @@ static void hit_player(Game *g) {
   }
 
   p->lives--;
+  g->wave_ships_lost++;
+  break_combo(g, p->x, (float)PLAYER_Y);
   p->dead_timer = RESPAWN_TIME;
   p->rapid = 0.0f;
   p->spread = 0.0f;
@@ -568,27 +661,87 @@ static void update_powerups(Game *g, float dt) {
 
 /* ---- Formation ---- */
 
-static void kill_alien(Game *g, int r, int c) {
+/* The one alien left, if just one is, as row * FORMATION_COLUMNS + col. */
+static int last_alien(const Game *g) {
+  if (g->formation.alive != 1) {
+    return -1;
+  }
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      AlienState s = g->aliens[r][c].state;
+      if (s == ALIEN_ALIVE || s == ALIEN_DIVING || s == ALIEN_SPAWNING) {
+        return r * FORMATION_COLUMNS + c;
+      }
+    }
+  }
+  return -1;
+}
+
+/* Removes the alien at r, c. A shot one scores, doubled if it was diving
+   and doubled again close to the bunkers, then multiplied by the combo;
+   one that crashed into the ship scores nothing. */
+static void kill_alien(Game *g, int r, int c, bool shot) {
   Alien *a = &g->aliens[r][c];
+  float x = game_alien_x(g, r, c);
+  float y = game_alien_y(g, r, c);
+  bool diving = a->state == ALIEN_DIVING;
   a->state = ALIEN_DYING;
   a->timer = 0.0f;
+  a->x = x;
+  a->y = y;
   g->formation.alive--;
   g->kills++;
-  add_score(g, game_alien_points(a->kind));
-  float x = game_cell_x(g, c);
-  float y = game_cell_y(g, r);
   emit(g, EVENT_ALIEN_KILLED, x, y, (int)a->kind);
-  if (rng_float(&g->rng) < DROP_CHANCE) {
-    drop_powerup(g, x, y, random_power(g));
+
+  if (shot) {
+    int base = game_alien_points(a->kind);
+    int points = diving ? base * 2 : base;
+    bool close = y >= (float)POINT_BLANK_Y;
+    if (close) {
+      points *= 2;
+    }
+    points *= game_multiplier(g);
+    add_score(g, points);
+    if (close) {
+      emit(g, EVENT_POINT_BLANK, x, y, points);
+    } else if (points > base) {
+      emit(g, EVENT_POINTS, x, y, points);
+    }
+    if (rng_float(&g->rng) < DROP_CHANCE) {
+      drop_powerup(g, x, y, random_power(g));
+    }
   }
+
+  int last = last_alien(g);
+  if (last >= 0) {
+    int lr = last / FORMATION_COLUMNS;
+    int lc = last % FORMATION_COLUMNS;
+    emit(g, EVENT_LAST_ALIEN, game_alien_x(g, lr, lc), game_alien_y(g, lr, lc),
+         last);
+  }
+}
+
+/* A player's shot reached the alien at r, c. */
+static void shoot_alien(Game *g, Bullet *b, int r, int c) {
+  Alien *a = &g->aliens[r][c];
+  b->active = false;
+  count_hit(g, b);
+  a->hp--;
+  if (a->hp > 0) {
+    a->flash = 0.15f;
+    emit(g, EVENT_ALIEN_HURT, game_alien_x(g, r, c), game_alien_y(g, r, c),
+         (int)a->kind);
+    return;
+  }
+  kill_alien(g, r, c, true);
 }
 
 void game_kill_all_aliens(Game *g) {
   for (int r = 0; r < FORMATION_ROWS; r++) {
     for (int c = 0; c < FORMATION_COLUMNS; c++) {
-      if (g->aliens[r][c].state == ALIEN_ALIVE ||
-          g->aliens[r][c].state == ALIEN_SPAWNING) {
-        kill_alien(g, r, c);
+      AlienState s = g->aliens[r][c].state;
+      if (s == ALIEN_ALIVE || s == ALIEN_SPAWNING || s == ALIEN_DIVING) {
+        kill_alien(g, r, c, true);
       }
     }
   }
@@ -598,6 +751,7 @@ static void animate_aliens(Game *g, float dt) {
   for (int r = 0; r < FORMATION_ROWS; r++) {
     for (int c = 0; c < FORMATION_COLUMNS; c++) {
       Alien *a = &g->aliens[r][c];
+      a->flash = fmaxf(0.0f, a->flash - dt);
       if (a->state == ALIEN_SPAWNING) {
         a->timer += dt;
         if (a->timer >= SPAWN_LENGTH) {
@@ -677,7 +831,8 @@ static void spawn_alien_bullet(Game *g, BulletKind kind, float x, float y,
                                float vx, float vy) {
   Bullet *b = free_bullet(g->alien_bullets, ALIEN_BULLETS_MAX);
   if (b != NULL) {
-    *b = (Bullet){true, kind, x, y, vx, vy, 0.0f};
+    *b = (Bullet){
+        .active = true, .kind = kind, .x = x, .y = y, .vx = vx, .vy = vy};
   }
 }
 
@@ -737,7 +892,13 @@ static void alien_fire(Game *g, float dt) {
       spawn_alien_bullet(g, BULLET_ZIGZAG, x, y, 0.0f, 75.0f);
       break;
     case ALIEN_CRAB:
-      spawn_alien_bullet(g, BULLET_PLASMA, x, y, 0.0f, 105.0f);
+      if (rng_float(&g->rng) < g->info.crab_spread) {
+        for (int i = -1; i <= 1; i++) {
+          spawn_alien_bullet(g, BULLET_PLASMA, x, y, (float)i * 32.0f, 100.0f);
+        }
+      } else {
+        spawn_alien_bullet(g, BULLET_PLASMA, x, y, 0.0f, 105.0f);
+      }
       break;
     case ALIEN_BRUTE:
     case ALIEN_KIND_COUNT:
@@ -746,6 +907,176 @@ static void alien_fire(Game *g, float dt) {
     }
     emit(g, EVENT_ALIEN_SHOOT, x, y, (int)a->kind);
     return;
+  }
+}
+
+/* ---- Dives ---- */
+
+static int count_divers(const Game *g) {
+  int n = 0;
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      n += g->aliens[r][c].state == ALIEN_DIVING ? 1 : 0;
+    }
+  }
+  return n;
+}
+
+static void start_dive(Game *g, int r, int c) {
+  Alien *a = &g->aliens[r][c];
+  float x = game_cell_x(g, c);
+  float y = game_cell_y(g, r);
+  a->state = ALIEN_DIVING;
+  a->stage = DIVE_LOOP;
+  a->dive_time = 0.0f;
+  a->x = x;
+  a->y = y;
+  a->start_x = x;
+  a->start_y = y;
+  a->vx = 0.0f;
+  a->vy = 0.0f;
+  a->fired = false;
+  emit(g, EVENT_ALIEN_DIVE, x, y, r * FORMATION_COLUMNS + c);
+}
+
+/* Now and then a dart or a crab breaks formation; the last alien left dives
+   whatever it is, and twice as often. */
+static void maybe_dive(Game *g, float dt) {
+  Formation *f = &g->formation;
+  if (g->info.dive_interval <= 0.0f || f->alive <= 0) {
+    return;
+  }
+  f->dive_timer -= dt;
+  if (f->dive_timer > 0.0f) {
+    return;
+  }
+  bool last = f->alive == 1;
+  float interval = g->info.dive_interval * (last ? 0.5f : 1.0f);
+  f->dive_timer = interval * rng_range(&g->rng, 0.6f, 1.4f);
+  if (count_divers(g) >= g->info.divers_max) {
+    return;
+  }
+
+  int candidates[FORMATION_ROWS * FORMATION_COLUMNS];
+  int n = 0;
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      const Alien *a = &g->aliens[r][c];
+      if (a->state == ALIEN_ALIVE && (last || a->kind != ALIEN_BRUTE)) {
+        candidates[n++] = r * FORMATION_COLUMNS + c;
+      }
+    }
+  }
+  if (n == 0) {
+    return;
+  }
+  int pick = candidates[rng_int(&g->rng, n)];
+  start_dive(g, pick / FORMATION_COLUMNS, pick % FORMATION_COLUMNS);
+}
+
+static void dive_fire(Game *g, Alien *a) {
+  a->fired = true;
+  if (!game_player_flying(g) ||
+      active_bullets(g->alien_bullets, ALIEN_BULLETS_MAX) >=
+          g->info.bullets_max + 1) {
+    return;
+  }
+  float y = a->y + 8.0f;
+  switch (a->kind) {
+  case ALIEN_DART:
+    spawn_alien_bullet(g, BULLET_ZIGZAG, a->x, y, 0.0f, 150.0f);
+    break;
+  case ALIEN_CRAB:
+    for (int i = -1; i <= 1; i += 2) {
+      spawn_alien_bullet(g, BULLET_PLASMA, a->x, y, (float)i * 30.0f, 140.0f);
+    }
+    break;
+  case ALIEN_BRUTE:
+  case ALIEN_KIND_COUNT:
+    spawn_alien_bullet(g, BULLET_HEAVY, a->x, y, 0.0f, 150.0f);
+    break;
+  }
+  emit(g, EVENT_ALIEN_SHOOT, a->x, y, (int)a->kind);
+}
+
+static void update_diver(Game *g, int r, int c, float dt) {
+  Alien *a = &g->aliens[r][c];
+  a->dive_time += dt;
+  switch (a->stage) {
+  case DIVE_LOOP: {
+    /* Half a circle up and away from the middle of the screen. */
+    float side = a->start_x < (float)FIELD_WIDTH / 2 ? -1.0f : 1.0f;
+    float t = fminf(1.0f, a->dive_time / DIVE_LOOP_TIME);
+    float angle = t * 3.14159265f;
+    a->x = a->start_x + side * DIVE_LOOP_RADIUS * (1.0f - cosf(angle));
+    a->y = a->start_y - DIVE_LOOP_RADIUS * sinf(angle) * 1.5f;
+    if (t >= 1.0f) {
+      a->stage = DIVE_ATTACK;
+      a->dive_time = 0.0f;
+      a->vx = 0.0f;
+      a->vy = 20.0f;
+    }
+    break;
+  }
+  case DIVE_ATTACK: {
+    a->vy = fminf(DIVE_SPEED, a->vy + DIVE_ACCEL * dt);
+    /* Steers after the ship until close, then commits. */
+    if (a->y < (float)PLAYER_Y - 24.0f && game_player_flying(g)) {
+      float want =
+          fmaxf(-DIVE_STEER, fminf(DIVE_STEER, (g->player.x - a->x) * 1.5f));
+      float dv = want - a->vx;
+      float most = 160.0f * dt;
+      a->vx += fmaxf(-most, fminf(most, dv));
+    }
+    a->x += a->vx * dt;
+    a->y += a->vy * dt;
+    a->x = fmaxf(8.0f, fminf((float)FIELD_WIDTH - 8.0f, a->x));
+    if (!a->fired && a->y >= DIVE_FIRE_Y) {
+      dive_fire(g, a);
+    }
+
+    Player *p = &g->player;
+    if (game_player_flying(g) && p->invulnerable <= 0.0f &&
+        box_overlap(game_alien_box(g, r, c), game_player_box(g))) {
+      /* A crash: the ship takes the hit, or its shield does. */
+      kill_alien(g, r, c, false);
+      hit_player(g);
+      return;
+    }
+
+    if (a->y > (float)FIELD_HEIGHT + 12.0f) {
+      a->stage = DIVE_RETURN;
+      a->dive_time = 0.0f;
+      a->x = game_cell_x(g, c);
+      a->y = -12.0f;
+    }
+    break;
+  }
+  case DIVE_RETURN: {
+    float tx = game_cell_x(g, c);
+    float ty = game_cell_y(g, r);
+    float dx = tx - a->x;
+    float dy = ty - a->y;
+    float d = sqrtf(dx * dx + dy * dy);
+    float move = DIVE_RETURN_SPEED * dt;
+    if (d <= move) {
+      a->state = ALIEN_ALIVE;
+    } else {
+      a->x += dx / d * move;
+      a->y += dy / d * move;
+    }
+    break;
+  }
+  }
+}
+
+static void update_divers(Game *g, float dt) {
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      if (g->aliens[r][c].state == ALIEN_DIVING) {
+        update_diver(g, r, c, dt);
+      }
+    }
   }
 }
 
@@ -864,7 +1195,7 @@ static void hurt_boss(Game *g) {
   Boss *b = &g->boss;
   b->hp--;
   b->flash = 0.08f;
-  add_score(g, BOSS_HIT_POINTS);
+  add_score(g, BOSS_HIT_POINTS * game_multiplier(g));
   if (b->hp > 0) {
     emit(g, EVENT_BOSS_HIT, b->x, b->y, b->hp);
     return;
@@ -889,13 +1220,13 @@ static void update_player_bullets(Game *g, float dt) {
     b->x += b->vx * dt;
     b->y += b->vy * dt;
     if (b->y < -8.0f || b->x < -8.0f || b->x > (float)FIELD_WIDTH + 8.0f) {
-      b->active = false;
+      count_miss(g, b);
       continue;
     }
 
     Box box = game_bullet_box(b);
     if (hit_bunkers(g, box, false, 2)) {
-      b->active = false;
+      count_miss(g, b);
       continue;
     }
 
@@ -910,11 +1241,10 @@ static void update_player_bullets(Game *g, float dt) {
 
     for (int r = 0; r < FORMATION_ROWS && b->active; r++) {
       for (int c = 0; c < FORMATION_COLUMNS && b->active; c++) {
-        if (g->aliens[r][c].state == ALIEN_ALIVE &&
+        AlienState s = g->aliens[r][c].state;
+        if ((s == ALIEN_ALIVE || s == ALIEN_DIVING) &&
             box_overlap(box, game_alien_box(g, r, c))) {
-          b->active = false;
-          g->hits++;
-          kill_alien(g, r, c);
+          shoot_alien(g, b, r, c);
         }
       }
     }
@@ -923,10 +1253,10 @@ static void update_player_bullets(Game *g, float dt) {
         box_overlap(box, game_ufo_box(g))) {
       static const int POINTS[] = {50, 100, 150, 300};
       b->active = false;
-      g->hits++;
+      count_hit(g, b);
       g->ufo.dying = 0.001f;
       g->ufos_downed++;
-      g->ufo.points = POINTS[rng_int(&g->rng, 4)];
+      g->ufo.points = POINTS[rng_int(&g->rng, 4)] * game_multiplier(g);
       add_score(g, g->ufo.points);
       drop_powerup(g, g->ufo.x, (float)UFO_Y, random_power(g));
       emit(g, EVENT_UFO_KILLED, g->ufo.x, (float)UFO_Y, g->ufo.points);
@@ -935,7 +1265,7 @@ static void update_player_bullets(Game *g, float dt) {
     if (b->active && g->boss.active && g->boss.dying <= 0.0f &&
         g->boss.y >= BOSS_TOP - 20.0f && box_overlap(box, game_boss_box(g))) {
       b->active = false;
-      g->hits++;
+      count_hit(g, b);
       hurt_boss(g);
     }
   }
@@ -966,6 +1296,25 @@ static void update_alien_bullets(Game *g, float dt) {
     if (game_player_flying(g) && box_overlap(box, player)) {
       b->active = false;
       hit_player(g);
+      continue;
+    }
+
+    /* A bullet that comes close and passes by is a graze. Ships still
+       blinking after a respawn cannot farm them. */
+    Box near = {player.x - 7.0f, player.y - 6.0f, player.w + 14.0f,
+                player.h + 10.0f};
+    bool close = game_player_flying(g) && g->player.invulnerable <= 0.0f &&
+                 box_overlap(box, near);
+    if (close && b->graze == 0) {
+      b->graze = 1;
+    } else if (!close && b->graze == 1) {
+      b->graze = 2;
+      if (game_player_flying(g)) {
+        int points = GRAZE_POINTS * game_multiplier(g);
+        g->grazes++;
+        add_score(g, points);
+        emit(g, EVENT_GRAZE, b->x, (float)PLAYER_Y, points);
+      }
     }
   }
 }
@@ -984,6 +1333,31 @@ static bool wave_finished(const Game *g) {
     }
   }
   return true;
+}
+
+static int round10(float x) {
+  return 10 * (int)floorf(x / 10.0f + 0.5f);
+}
+
+/* The bonus for the wave just cleared; phase_time is how long it took. */
+static WaveResult grade_wave(const Game *g) {
+  float unit = 100.0f * (float)g->wave;
+  WaveResult r = {.clear = (int)unit};
+  if (g->wave_ships_lost == 0) {
+    r.no_damage = (int)unit;
+  }
+  float par = g->info.boss ? BOSS_PAR_TIME : PAR_TIME;
+  if (g->phase_time < par) {
+    r.speed = round10((par - g->phase_time) / par * unit);
+  }
+  if (g->wave_shots >= 10) {
+    float accuracy = (float)g->wave_hits / (float)g->wave_shots;
+    if (accuracy > 0.5f) {
+      r.accuracy = round10((accuracy - 0.5f) * 2.0f * unit);
+    }
+  }
+  r.total = r.clear + r.no_damage + r.speed + r.accuracy;
+  return r;
 }
 
 static void step(Game *g, GameInput in, float dt) {
@@ -1032,17 +1406,22 @@ static void step(Game *g, GameInput in, float dt) {
     if (flying) {
       march(g, dt);
       alien_fire(g, dt);
+      maybe_dive(g, dt);
+    }
+    update_divers(g, dt);
+    if (g->phase != PHASE_PLAYING) {
+      break;
     }
     update_boss(g, dt);
     update_ufo(g, dt);
     update_alien_bullets(g, dt);
     if (wave_finished(g) && g->player.dead_timer <= 0.0f) {
-      int bonus = 100 * g->wave;
-      add_score(g, bonus);
+      g->result = grade_wave(g);
+      add_score(g, g->result.total);
       g->phase = PHASE_WAVE_CLEAR;
       g->phase_time = 0.0f;
       clear_bullets(g);
-      emit(g, EVENT_WAVE_CLEAR, (float)FIELD_WIDTH / 2, 0.0f, bonus);
+      emit(g, EVENT_WAVE_CLEAR, (float)FIELD_WIDTH / 2, 0.0f, g->result.total);
     }
     break;
 

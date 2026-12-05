@@ -63,11 +63,32 @@ static void test_layouts_cycle_skipping_bosses(void) {
   EXPECT_EQ(waves_get(6, DIFFICULTY_NORMAL).layout, 4 % waves_layout_count());
 }
 
+static void test_new_threats_arrive_in_turn(void) {
+  WaveInfo w1 = waves_get(1, DIFFICULTY_NORMAL);
+  WaveInfo w2 = waves_get(2, DIFFICULTY_NORMAL);
+  WaveInfo w4 = waves_get(4, DIFFICULTY_NORMAL);
+  WaveInfo w12 = waves_get(12, DIFFICULTY_NORMAL);
+  EXPECT_EQ(w1.dive_interval, 0.0f);
+  EXPECT_EQ(w1.divers_max, 0);
+  EXPECT(w2.dive_interval > 0.0f);
+  EXPECT(w2.divers_max >= 1);
+  EXPECT(w12.dive_interval < w2.dive_interval);
+  EXPECT(w12.divers_max > w2.divers_max);
+  EXPECT_EQ(w1.brute_hp, 1);
+  EXPECT_EQ(waves_get(3, DIFFICULTY_NORMAL).brute_hp, 2);
+  EXPECT_EQ(waves_get(3, DIFFICULTY_EASY).brute_hp, 1);
+  EXPECT_EQ(w2.crab_spread, 0.0f);
+  EXPECT(w4.crab_spread > 0.0f);
+  EXPECT(waves_get(6, DIFFICULTY_EASY).dive_interval >
+         waves_get(6, DIFFICULTY_HARD).dive_interval);
+}
+
 int main(void) {
   RUN_TEST(test_layouts_are_well_formed);
   RUN_TEST(test_boss_every_fifth_wave);
   RUN_TEST(test_difficulty_rises);
   RUN_TEST(test_difficulty_levels);
   RUN_TEST(test_layouts_cycle_skipping_bosses);
+  RUN_TEST(test_new_threats_arrive_in_turn);
   return TEST_REPORT();
 }

@@ -13,6 +13,7 @@
 
 enum {
   MENU_PLAY,
+  MENU_DAILY,
   MENU_SCORES,
   MENU_HELP,
   MENU_SETTINGS,
@@ -42,7 +43,7 @@ enum {
 };
 
 static const char *const MENU_ITEMS[MENU_COUNT] = {
-    "Play", "High scores", "How to play", "Settings", "Quit",
+    "Play", "Daily run", "High scores", "How to play", "Settings", "Quit",
 };
 
 /* ---- The game behind the menus ---- */
@@ -105,8 +106,8 @@ static Rectangle back_button(Rectangle panel) {
 /* ---- Main menu ---- */
 
 static Rectangle menu_button(int i) {
-  return (Rectangle){UI_WIDTH_F / 2.0f - 160.0f, 318.0f + (float)i * 64.0f,
-                     320.0f, 54.0f};
+  return (Rectangle){UI_WIDTH_F / 2.0f - 160.0f, 300.0f + (float)i * 56.0f,
+                     320.0f, 48.0f};
 }
 
 static void menu_choose(App *a, int item) {
@@ -114,6 +115,9 @@ static void menu_choose(App *a, int item) {
   switch (item) {
   case MENU_PLAY:
     play_start(a, 1);
+    break;
+  case MENU_DAILY:
+    play_start_daily(a);
     break;
   case MENU_SCORES:
     go(a, SCREEN_SCORES);
@@ -198,6 +202,11 @@ static void draw_menu(App *a) {
     snprintf(best, sizeof(best), "Best  %s  %d", a->scores.entries[0].name,
              a->scores.entries[0].score);
     ui_text(best, 24, UI_HEIGHT_F - 48.0f, 20, UI_ACCENT);
+  }
+  if (a->stats.daily_date != 0 && a->stats.daily_date == app_today()) {
+    char daily[64];
+    snprintf(daily, sizeof(daily), "Today's best  %d", a->stats.daily_best);
+    ui_text_right(daily, UI_WIDTH_F - 24.0f, UI_HEIGHT_F - 78.0f, 20, UI_CYAN);
   }
   ui_text_right(SPACEINVADERS_VERSION, UI_WIDTH_F - 24.0f, UI_HEIGHT_F - 48.0f,
                 20, UI_DIM);
@@ -456,11 +465,11 @@ static void draw_help(App *a) {
     const char *points;
   } enemies[] = {
       {TEX_ALIENS, render_alien_frame(ALIEN_DART, (int)(a->time * 6.0f)), 3.0f,
-       "Dart", "30 pts"},
+       "Dart", "30 pts, dives"},
       {TEX_ALIENS, render_alien_frame(ALIEN_CRAB, (int)(a->time * 6.0f)), 3.0f,
-       "Crab", "20 pts"},
+       "Crab", "20 pts, dives"},
       {TEX_ALIENS, render_alien_frame(ALIEN_BRUTE, (int)(a->time * 6.0f)), 3.0f,
-       "Brute", "10 pts"},
+       "Brute", "10 pts, armoured"},
       {TEX_ALIENS, render_ufo_frame((int)(a->time * 8.0f)), 1.0f, "Mothership",
        "50-300 pts"},
       {TEX_INVADERS, render_boss_frame(), 2.0f, "Hive Queen", "1000+ pts"},
@@ -506,6 +515,9 @@ static void draw_help(App *a) {
   ui_text_centered("Don't let the formation land. Extra ship every 5000 "
                    "points.",
                    p.x + p.width / 2, rules + 30.0f, 20, UI_INK);
+  ui_text_centered("Hits in a row build up to a x4 multiplier. Divers, close "
+                   "kills and grazes pay extra.",
+                   p.x + p.width / 2, rules + 60.0f, 20, UI_ACCENT);
 
   ui_button(a, "Back", back_button(p), true);
 }

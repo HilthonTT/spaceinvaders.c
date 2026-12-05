@@ -186,8 +186,9 @@ static void draw_aliens(const Assets *assets, const Game *g, float time) {
   for (int r = 0; r < FORMATION_ROWS; r++) {
     for (int c = 0; c < FORMATION_COLUMNS; c++) {
       const Alien *a = &g->aliens[r][c];
-      float x = game_cell_x(g, c) - 16.0f;
-      float y = game_cell_y(g, r) - 8.0f;
+      float x = game_alien_x(g, r, c) - 16.0f;
+      float y = game_alien_y(g, r, c) - 8.0f;
+      Color tint = WHITE;
       Rectangle src;
       switch (a->state) {
       case ALIEN_SPAWNING: {
@@ -198,20 +199,33 @@ static void draw_aliens(const Assets *assets, const Game *g, float time) {
         src = alien_rect(a->kind, ROW_SPAWN, f > 7 ? 7 : f);
         break;
       }
-      case ALIEN_ALIVE: {
-        /* Idles in a ripple across the formation, a step per march. */
-        int f = (g->formation.steps + (int)(time * 6.0f) + c + r) % 8;
-        src = alien_rect(a->kind, ROW_IDLE, f);
+      case ALIEN_ALIVE:
+      case ALIEN_DIVING: {
+        /* Idles in a ripple across the formation, a step per march; a
+           diver flaps twice as fast. */
+        int f = a->state == ALIEN_DIVING
+                    ? (int)(time * 12.0f) % 8
+                    : (g->formation.steps + (int)(time * 6.0f) + c + r) % 8;
+        src = a->flash > 0.0f ? alien_rect(a->kind, ROW_HURT, 1)
+                              : alien_rect(a->kind, ROW_IDLE, f);
+        /* An armoured brute with its armour cracked glows red. */
+        if (a->kind == ALIEN_BRUTE && a->hp < g->info.brute_hp &&
+            r == FORMATION_ROWS - 1) {
+          tint = (Color){255, 150, 130, 255};
+        }
         break;
       }
       case ALIEN_DYING:
+        /* Explodes where it was shot, even if the formation moves on. */
+        x = a->x - 16.0f;
+        y = a->y - 8.0f;
         src = alien_death_rect(a->kind, a->timer);
         break;
       case ALIEN_EMPTY:
       default:
         continue;
       }
-      sprite(assets, TEX_ALIENS, src, x, y, 1.0f, WHITE);
+      sprite(assets, TEX_ALIENS, src, x, y, 1.0f, tint);
     }
   }
 }
@@ -397,6 +411,25 @@ static void draw_power_timers(const App *app, const Game *g) {
   }
 }
 
+/* The multiplier under the score, with a bar filling towards the next. */
+static void draw_combo(const Game *g) {
+  int m = game_multiplier(g);
+  if (g->combo <= 0 || g->phase == PHASE_GAME_OVER) {
+    return;
+  }
+  char text[32];
+  snprintf(text, sizeof(text), "x%d", m);
+  Color c = m >= MULTIPLIER_MAX ? UI_RED : m > 1 ? UI_ACCENT : UI_DIM;
+  ui_text(text, 24, 66, 30, c);
+  snprintf(text, sizeof(text), "COMBO %d", g->combo);
+  ui_text(text, 84, 66, 20, UI_DIM);
+  float fraction = m >= MULTIPLIER_MAX
+                       ? 1.0f
+                       : (float)(g->combo % COMBO_STEP) / (float)COMBO_STEP;
+  ui_bar((Rectangle){84.0f, 90.0f, 120.0f, 9.0f}, fraction,
+         m >= MULTIPLIER_MAX ? UI_BAR_RED : UI_BAR_YELLOW);
+}
+
 static void draw_boss_bar(const Game *g) {
   const Boss *b = &g->boss;
   if (!b->active || b->dying > 0.0f) {
@@ -455,11 +488,19 @@ void render_hud(const App *app, const Game *g) {
   snprintf(text, sizeof(text), "%06d", g->score);
   ui_text(text, 24, 30, 30, UI_WHITE);
 
+  draw_combo(g);
+
+  bool daily = app->screen == SCREEN_PLAY && app->play.daily;
   int best = app->scores.count > 0 ? app->scores.entries[0].score : 0;
+  if (daily) {
+    best = app->stats.daily_date == app->play.daily_date ? app->stats.daily_best
+                                                         : 0;
+  }
   if (g->score > best) {
     best = g->score;
   }
-  ui_text_centered("HIGH SCORE", UI_WIDTH_F / 2.0f, 9, 20, UI_DIM);
+  ui_text_centered(daily ? "TODAY'S BEST" : "HIGH SCORE", UI_WIDTH_F / 2.0f, 9,
+                   20, daily ? UI_CYAN : UI_DIM);
   snprintf(text, sizeof(text), "%06d", best);
   ui_text_centered(text, UI_WIDTH_F / 2.0f, 30, 30, UI_ACCENT);
 
@@ -488,11 +529,32 @@ void render_hud(const App *app, const Game *g) {
                UI_WHITE);
     }
     break;
-  case PHASE_WAVE_CLEAR:
-    snprintf(text, sizeof(text), "Bonus +%d", 100 * g->wave);
-    banner(g->info.boss ? "QUEEN DEFEATED" : "WAVE CLEARED", text, t,
+  case PHASE_WAVE_CLEAR: {
+    /* Each part of the bonus that was earned, then the total. */
+    const WaveResult *r = &g->result;
+    char parts[160];
+    int n = snprintf(parts, sizeof(parts), "Clear +%d", r->clear);
+    const struct {
+      const char *name;
+      int value;
+    } EXTRAS[] = {
+        {"No damage", r->no_damage},
+        {"Speed", r->speed},
+        {"Accuracy", r->accuracy},
+    };
+    for (int i = 0; i < 3; i++) {
+      if (EXTRAS[i].value > 0 && n > 0 && (size_t)n < sizeof(parts)) {
+        n += snprintf(parts + n, sizeof(parts) - (size_t)n, "   %s +%d",
+                      EXTRAS[i].name, EXTRAS[i].value);
+      }
+    }
+    if (n > 0 && (size_t)n < sizeof(parts)) {
+      snprintf(parts + n, sizeof(parts) - (size_t)n, "   = +%d", r->total);
+    }
+    banner(g->info.boss ? "QUEEN DEFEATED" : "WAVE CLEARED", parts, t,
            game_phase_length(PHASE_WAVE_CLEAR), UI_GREEN);
     break;
+  }
   case PHASE_BOSS_WARNING:
     banner("", "The Hive Queen approaches", t,
            game_phase_length(PHASE_BOSS_WARNING), UI_RED);

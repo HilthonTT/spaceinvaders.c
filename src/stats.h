@@ -21,12 +21,22 @@ typedef struct {
   int hits;
   /* Seconds of play, not counting pauses. */
   int seconds;
+  /* The longest run of hits in a row. */
+  int best_combo;
+  /* The day of the latest daily run, as YYYYMMDD, and the best score that
+     day. */
+  int daily_date;
+  int daily_best;
 } Stats;
 
 /* Adds a finished or abandoned game. Totals stop at INT_MAX rather than
    wrapping. from_start says whether the game began at wave 1, since only
    those count towards the best wave. */
 void stats_record(Stats *stats, const Game *game, bool from_start);
+
+/* Keeps score as the day's best if it beats it, or if it is the first
+   daily run on date (YYYYMMDD). Returns whether it did. */
+bool stats_record_daily(Stats *stats, int date, int score);
 
 /* Reads "key = value" lines. Unknown keys and bad values are ignored, and
    anything missing is 0. */

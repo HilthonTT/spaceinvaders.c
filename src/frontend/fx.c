@@ -110,6 +110,33 @@ void fx_events(Fx *fx, const Game *g, bool shake) {
       burst(fx, e->x, e->y, 14, 55.0f, 0.45f, alien_color(e->value),
             P8_WHITE_HOT);
       break;
+    case EVENT_ALIEN_HURT:
+      burst(fx, e->x, e->y, 6, 40.0f, 0.3f, P8_YELLOW, P8_WHITE_HOT);
+      break;
+    case EVENT_POINTS:
+      snprintf(text, sizeof(text), "%d", e->value);
+      popup(fx, e->x, e->y, text, UI_ACCENT);
+      break;
+    case EVENT_POINT_BLANK:
+      snprintf(text, sizeof(text), "CLOSE %d", e->value);
+      popup(fx, e->x, e->y, text, UI_RED);
+      break;
+    case EVENT_GRAZE:
+      burst(fx, e->x, e->y + 4.0f, 4, 30.0f, 0.25f, P8_WHITE_HOT, P8_BLUE);
+      snprintf(text, sizeof(text), "GRAZE %d", e->value);
+      popup(fx, e->x, e->y - 4.0f, text, UI_CYAN);
+      break;
+    case EVENT_COMBO_UP:
+      snprintf(text, sizeof(text), "COMBO x%d", e->value);
+      popup(fx, e->x, e->y - 14.0f, text, UI_ACCENT);
+      break;
+    case EVENT_COMBO_LOST:
+      popup(fx, e->x, e->y, "COMBO LOST", UI_RED);
+      break;
+    case EVENT_LAST_ALIEN:
+      emote(fx, TEX_EMOTE_EXCLAMATIONS, FOLLOW_ALIEN,
+            e->value / FORMATION_COLUMNS, e->value % FORMATION_COLUMNS, 1.6f);
+      break;
     case EVENT_PLAYER_HIT:
       burst(fx, e->x, e->y, 40, 90.0f, 0.9f, P8_ORANGE, P8_YELLOW);
       burst(fx, e->x, e->y, 20, 40.0f, 1.2f, P8_RED, P8_WHITE_HOT);
@@ -180,6 +207,7 @@ void fx_events(Fx *fx, const Game *g, bool shake) {
       break;
     case EVENT_PLAYER_SHOOT:
     case EVENT_ALIEN_SHOOT:
+    case EVENT_ALIEN_DIVE:
     case EVENT_UFO_GONE:
     case EVENT_MARCH_STEP:
     case EVENT_WAVE_START:
@@ -214,7 +242,8 @@ void fx_update(Fx *fx, const Game *g, float dt) {
     bool gone = (e->follow == FOLLOW_UFO && !g->ufo.active) ||
                 (e->follow == FOLLOW_BOSS && !g->boss.active) ||
                 (e->follow == FOLLOW_ALIEN &&
-                 g->aliens[e->row][e->col].state != ALIEN_ALIVE);
+                 g->aliens[e->row][e->col].state != ALIEN_ALIVE &&
+                 g->aliens[e->row][e->col].state != ALIEN_DIVING);
     if (e->time >= e->length || gone) {
       e->active = false;
     }
@@ -248,7 +277,8 @@ void fx_update(Fx *fx, const Game *g, float dt) {
 static Vector2 emote_anchor(const Emote *e, const Game *g) {
   switch (e->follow) {
   case FOLLOW_ALIEN:
-    return (Vector2){game_cell_x(g, e->col), game_cell_y(g, e->row) - 8.0f};
+    return (Vector2){game_alien_x(g, e->row, e->col),
+                     game_alien_y(g, e->row, e->col) - 8.0f};
   case FOLLOW_UFO:
     return (Vector2){g->ufo.x, (float)UFO_Y - 6.0f};
   case FOLLOW_BOSS:

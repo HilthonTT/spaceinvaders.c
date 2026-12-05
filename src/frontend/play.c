@@ -28,12 +28,45 @@ void play_start(App *a, int wave) {
   play_sounds(a, &a->game);
 }
 
+/* The same seed for everyone playing on date. */
+static uint32_t daily_seed(int date) {
+  uint32_t x = (uint32_t)date * 2654435761u;
+  x ^= x >> 16;
+  return x ^ 0xda11u;
+}
+
+void play_start_daily(App *a) {
+  int date = app_today();
+  game_init(&a->game, daily_seed(date), 1, DIFFICULTY_NORMAL);
+  fx_clear(&a->fx);
+  a->play = (PlayState){.overlay = OVERLAY_NONE,
+                        .rank = -1,
+                        .start_wave = 1,
+                        .daily = true,
+                        .daily_date = date};
+  a->screen = SCREEN_PLAY;
+  play_sounds(a, &a->game);
+}
+
+/* Starts the same kind of game again: a daily run or the same wave. */
+static void play_again(App *a) {
+  if (a->play.daily) {
+    play_start_daily(a);
+  } else {
+    play_start(a, a->play.start_wave);
+  }
+}
+
 void play_record(App *a) {
   if (a->play.recorded || a->game.time <= 0.0f) {
     return;
   }
   a->play.recorded = true;
   stats_record(&a->stats, &a->game, a->play.start_wave <= 1);
+  if (a->play.daily) {
+    a->play.daily_record =
+        stats_record_daily(&a->stats, a->play.daily_date, a->game.score);
+  }
   app_save_stats(a);
 }
 
@@ -103,12 +136,61 @@ void play_sounds(App *a, const Game *g) {
     case EVENT_EXTRA_LIFE:
       assets_play(s, SFX_EXTRA_LIFE);
       break;
+    case EVENT_ALIEN_HURT:
+      assets_play_pitched(s, SFX_BUNKER_HIT, 0.7f);
+      break;
+    case EVENT_ALIEN_DIVE:
+      assets_play_pitched(s, SFX_ALIEN_SHOOT, 0.55f);
+      break;
+    case EVENT_GRAZE:
+      assets_play_pitched(s, SFX_UI_MOVE, 1.5f);
+      break;
+    case EVENT_COMBO_UP:
+      assets_play_pitched(s, SFX_POWERUP, 1.0f + 0.15f * (float)e->value);
+      break;
+    case EVENT_COMBO_LOST:
+      assets_play_pitched(s, SFX_UI_BACK, 0.8f);
+      break;
+    case EVENT_LAST_ALIEN:
+      assets_play_pitched(s, SFX_WARNING, 1.5f);
+      break;
+    case EVENT_POINT_BLANK:
+    case EVENT_POINTS:
     case EVENT_UFO_APPEAR:
     case EVENT_UFO_GONE:
     case EVENT_GAME_OVER:
       break;
     }
   }
+}
+
+/* How long a frame's events freeze the game for: a beat on the big hits. */
+static float hitstop_for(const Game *g) {
+  float stop = 0.0f;
+  for (int i = 0; i < g->event_count; i++) {
+    const GameEvent *e = &g->events[i];
+    switch (e->type) {
+    case EVENT_BOSS_KILLED:
+      stop = fmaxf(stop, 0.25f);
+      break;
+    case EVENT_PLAYER_HIT:
+    case EVENT_INVADED:
+      stop = fmaxf(stop, 0.12f);
+      break;
+    case EVENT_ALIEN_KILLED:
+      /* The last alien of a formation. */
+      if (g->formation.alive == 0 && !g->info.boss) {
+        stop = fmaxf(stop, 0.15f);
+      }
+      break;
+    case EVENT_UFO_KILLED:
+      stop = fmaxf(stop, 0.06f);
+      break;
+    default:
+      break;
+    }
+  }
+  return stop;
 }
 
 /* ---- Autopilot ---- */
@@ -135,6 +217,26 @@ GameInput play_autopilot(const Game *g) {
         dir = -1.0f;
       }
       return (GameInput){dir, false};
+    }
+  }
+
+  /* Get out from under diving aliens. */
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      const Alien *a = &g->aliens[r][c];
+      if (a->state != ALIEN_DIVING || a->stage != DIVE_ATTACK ||
+          a->y < 120.0f) {
+        continue;
+      }
+      if (fabsf(a->x - p->x) < 22.0f) {
+        float dir = a->x < p->x ? 1.0f : -1.0f;
+        if (p->x < 30.0f) {
+          dir = 1.0f;
+        } else if (p->x > (float)FIELD_WIDTH - 30.0f) {
+          dir = -1.0f;
+        }
+        return (GameInput){dir, false};
+      }
     }
   }
 
@@ -280,7 +382,7 @@ static void pause_choose(App *a, int item) {
     break;
   case PAUSE_RESTART:
     play_record(a);
-    play_start(a, a->play.start_wave);
+    play_again(a);
     break;
   case PAUSE_SETTINGS:
     a->settings_from = SCREEN_PLAY;
@@ -301,7 +403,7 @@ static void over_choose(App *a, int item) {
   assets_play(&a->assets, SFX_UI_SELECT);
   switch (item) {
   case OVER_AGAIN:
-    play_start(a, a->play.start_wave);
+    play_again(a);
     break;
   case OVER_SCORES:
     a->screen = SCREEN_SCORES;
@@ -394,11 +496,17 @@ void play_update(App *a) {
     break;
   }
 
+  if (ps->hitstop > 0.0f && ps->overlay == OVERLAY_NONE) {
+    ps->hitstop -= a->dt;
+    return;
+  }
+
   GameInput in = a->autoplay ? play_autopilot(&a->game) : input_game();
   if (ps->overlay != OVERLAY_NONE) {
     in = (GameInput){0.0f, false};
   }
   game_update(&a->game, in, a->dt);
+  ps->hitstop = hitstop_for(&a->game);
   play_sounds(a, &a->game);
   fx_events(&a->fx, &a->game, a->settings.screen_shake);
   fx_update(&a->fx, &a->game, a->dt);
@@ -477,22 +585,31 @@ static void draw_stats(App *a, Rectangle panel, float y) {
   char wave[32];
   char kills[32];
   char accuracy[32];
+  char combo[32];
   char time[32];
   snprintf(score, sizeof(score), "%d", g->score);
   snprintf(wave, sizeof(wave), "%d", g->wave);
   snprintf(kills, sizeof(kills), "%d", g->kills + g->bosses_beaten);
   /* As hits out of shots: the font's percent sign reads badly. */
   snprintf(accuracy, sizeof(accuracy), "%d / %d", g->hits, g->shots);
+  snprintf(combo, sizeof(combo), "%d", g->best_combo);
   format_time(time, sizeof(time), g->time);
 
   const char *labels[] = {"Score",        "Wave reached", "Aliens destroyed",
-                          "Hits / shots", "Time",         "Difficulty"};
-  const char *values[] = {score,    wave, kills,
-                          accuracy, time, waves_difficulty_name(g->difficulty)};
+                          "Hits / shots", "Best combo",   "Time",
+                          "Difficulty"};
+  const char *values[] = {score,
+                          wave,
+                          kills,
+                          accuracy,
+                          combo,
+                          time,
+                          a->play.daily ? "Daily run"
+                                        : waves_difficulty_name(g->difficulty)};
   float left = panel.x + 48.0f;
   float right = panel.x + panel.width - 48.0f;
-  for (int i = 0; i < 6; i++) {
-    float row = y + (float)i * 40.0f;
+  for (int i = 0; i < 7; i++) {
+    float row = y + (float)i * 36.0f;
     ui_text(labels[i], left, row, 30, UI_INK_DIM);
     ui_text_right(values[i], right, row, 30, i == 0 ? UI_ACCENT : UI_INK);
   }
@@ -569,6 +686,15 @@ static void draw_game_over(App *a) {
   const char *line = ps->invaded ? "The formation landed. Earth has fallen."
                      : a->new_rank >= 0 ? "Your name is in the hall of fame."
                                         : "The hive was too strong this time.";
+  char daily[64];
+  if (ps->daily) {
+    if (ps->daily_record) {
+      snprintf(daily, sizeof(daily), "A new best for today!");
+    } else {
+      snprintf(daily, sizeof(daily), "Today's best: %d", a->stats.daily_best);
+    }
+    line = daily;
+  }
   ui_text_centered(line, UI_WIDTH_F / 2.0f, panel.y + 60.0f, 20, UI_INK_DIM);
 
   if (a->new_rank >= 0) {

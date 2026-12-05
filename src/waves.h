@@ -37,10 +37,20 @@ typedef struct {
   int bullets_max;
   /* For boss fights. */
   int boss_hp;
+  /* Seconds between aliens breaking formation to dive at the player, on
+     average; 0 for none. */
+  float dive_interval;
+  /* Most aliens diving at once. */
+  int divers_max;
+  /* Shots a brute on the front row takes; the others take one. */
+  int brute_hp;
+  /* Chance that a crab fires a three-way spread instead of one shot. */
+  float crab_spread;
 } WaveInfo;
 
-/* Easy slows the march and the alien fire and weakens the Hive Queen;
-   hard does the opposite. */
+/* Easy slows the march, the alien fire and the dives, and weakens the
+   Hive Queen; hard does the opposite. Dives start on wave 2, armoured
+   brutes on wave 3 (wave 6 on easy) and crab spreads on wave 4. */
 WaveInfo waves_get(int wave, Difficulty difficulty);
 
 int waves_layout_count(void);

@@ -7,12 +7,13 @@
 
 /* The fields' names in the file, in file order. */
 static const char *const FIELD_IDS[] = {
-    "games",  "best_wave", "total_score", "aliens",  "motherships",
-    "bosses", "shots",     "hits",        "seconds",
+    "games",       "best_wave",  "total_score", "aliens",
+    "motherships", "bosses",     "shots",       "hits",
+    "seconds",     "best_combo", "daily_date",  "daily_best",
 };
 
 enum { FIELD_COUNT = (int)(sizeof(FIELD_IDS) / sizeof(FIELD_IDS[0])) };
-_Static_assert(FIELD_COUNT == 9, "field() needs a case for every name");
+_Static_assert(FIELD_COUNT == 12, "field() needs a case for every name");
 
 /* The field named FIELD_IDS[i]. */
 static int *field(Stats *s, int i) {
@@ -33,8 +34,14 @@ static int *field(Stats *s, int i) {
     return &s->shots;
   case 7:
     return &s->hits;
-  default:
+  case 8:
     return &s->seconds;
+  case 9:
+    return &s->best_combo;
+  case 10:
+    return &s->daily_date;
+  default:
+    return &s->daily_best;
   }
 }
 
@@ -58,6 +65,18 @@ void stats_record(Stats *s, const Game *g, bool from_start) {
   s->shots = add(s->shots, g->shots);
   s->hits = add(s->hits, g->hits);
   s->seconds = add(s->seconds, (int)g->time);
+  if (g->best_combo > s->best_combo) {
+    s->best_combo = g->best_combo;
+  }
+}
+
+bool stats_record_daily(Stats *s, int date, int score) {
+  if (s->daily_date == date && score <= s->daily_best) {
+    return false;
+  }
+  s->daily_date = date;
+  s->daily_best = score;
+  return true;
 }
 
 /* Copies the text between start and end without surrounding spaces. */

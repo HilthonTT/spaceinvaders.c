@@ -6,6 +6,10 @@
 /* Starts a new game at wave (1 normally). */
 void play_start(App *app, int wave);
 
+/* Starts today's daily run: the same seed for everyone, at normal
+   difficulty. */
+void play_start_daily(App *app);
+
 void play_update(App *app);
 
 /* Adds the current game to the lasting stats, once, if it was played at

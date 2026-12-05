@@ -39,6 +39,15 @@ enum {
   ALIEN_BULLETS_MAX = 48,
   POWERUPS_MAX = 6,
   GAME_EVENTS_MAX = 96,
+
+  /* Hits in a row for each step of the score multiplier, and its top. */
+  COMBO_STEP = 8,
+  MULTIPLIER_MAX = 4,
+  /* Points for an alien bullet that passes close by without hitting,
+     before the multiplier. */
+  GRAZE_POINTS = 10,
+  /* Aliens shot below this line, close to the bunkers, are worth double. */
+  POINT_BLANK_Y = 150,
 };
 
 typedef struct {
@@ -65,9 +74,20 @@ typedef enum {
   /* Warping in at the start of a wave; cannot be hit yet. */
   ALIEN_SPAWNING,
   ALIEN_ALIVE,
+  /* Out of formation, swooping at the player; see the dive fields. */
+  ALIEN_DIVING,
   /* Shot and playing its death animation; no longer counts. */
   ALIEN_DYING,
 } AlienState;
+
+typedef enum {
+  /* A little loop up and out of the formation. */
+  DIVE_LOOP,
+  /* Down at the player, steering after them. */
+  DIVE_ATTACK,
+  /* Back in from the top of the screen to its place. */
+  DIVE_RETURN,
+} DiveStage;
 
 typedef struct {
   AlienKind kind;
@@ -75,6 +95,21 @@ typedef struct {
   /* Seconds into the spawn or death animation. Negative while waiting to
      spawn. */
   float timer;
+  /* Shots left to take: 2 for an armoured brute. */
+  int hp;
+  /* Seconds left of the flash after a hit that did not kill. */
+  float flash;
+  /* While diving: the centre, the velocity, where the loop started,
+     seconds into the stage, and whether it has fired. */
+  float x;
+  float y;
+  float vx;
+  float vy;
+  float start_x;
+  float start_y;
+  float dive_time;
+  DiveStage stage;
+  bool fired;
 } Alien;
 
 typedef struct {
@@ -89,6 +124,8 @@ typedef struct {
   int alive;
   int total;
   float fire_timer;
+  /* Seconds until the next alien dives. */
+  float dive_timer;
 } Formation;
 
 typedef enum {
@@ -107,6 +144,13 @@ typedef struct {
   float vx;
   float vy;
   float age;
+  /* The player's shots fired together share a volley; the combo breaks
+     only when none of a volley hits. */
+  int volley;
+  bool volley_hit;
+  /* For alien bullets: 1 while close to the ship, 2 once counted as a
+     graze. */
+  int graze;
 } Bullet;
 
 typedef enum {
@@ -196,6 +240,22 @@ typedef enum {
   EVENT_ALIEN_SHOOT,
   /* value: the alien kind. */
   EVENT_ALIEN_KILLED,
+  /* An armoured alien took a hit and lived. value: the alien kind. */
+  EVENT_ALIEN_HURT,
+  /* An alien broke formation. value: row * FORMATION_COLUMNS + col. */
+  EVENT_ALIEN_DIVE,
+  /* value: the points, when a kill scored more than the alien's base. */
+  EVENT_POINTS,
+  /* A kill close to the bunkers. value: the points. */
+  EVENT_POINT_BLANK,
+  /* An alien bullet passed close by. value: the points. */
+  EVENT_GRAZE,
+  /* value: the new multiplier. */
+  EVENT_COMBO_UP,
+  /* A miss or a hit broke a combo with a multiplier. value: the combo. */
+  EVENT_COMBO_LOST,
+  /* One alien is left. value: row * FORMATION_COLUMNS + col. */
+  EVENT_LAST_ALIEN,
   EVENT_PLAYER_HIT,
   EVENT_SHIELD_HIT,
   EVENT_BUNKER_HIT,
@@ -226,6 +286,18 @@ typedef struct {
   float y;
   int value;
 } GameEvent;
+
+/* The bonus for clearing a wave, part by part. */
+typedef struct {
+  int clear;
+  /* No ships lost this wave. */
+  int no_damage;
+  /* Cleared quickly. */
+  int speed;
+  /* Better than half the shots hit. */
+  int accuracy;
+  int total;
+} WaveResult;
 
 typedef struct {
   /* -1 (left) to 1 (right). */
@@ -267,6 +339,19 @@ typedef struct {
   int kills;
   int bosses_beaten;
   int ufos_downed;
+  int grazes;
+  int best_combo;
+
+  /* Hits in a row; a miss or losing a ship resets it. */
+  int combo;
+  /* Counts the player's volleys, to number the next one. */
+  int volleys;
+  /* For grading the current wave. */
+  int wave_shots;
+  int wave_hits;
+  int wave_ships_lost;
+  /* The bonus for the last wave cleared. */
+  WaveResult result;
 } Game;
 
 /* Starts a new game at wave start_wave (1 for a normal game). */
@@ -283,6 +368,14 @@ void game_update(Game *game, GameInput input, float dt);
 float game_phase_length(GamePhase phase);
 
 int game_alien_points(AlienKind kind);
+
+/* The score multiplier for the current combo, 1 to MULTIPLIER_MAX. */
+int game_multiplier(const Game *game);
+
+/* Centre of the alien at row, col: its formation cell, or where it is
+   while diving. */
+float game_alien_x(const Game *game, int row, int col);
+float game_alien_y(const Game *game, int row, int col);
 
 /* Centre of the formation cell at row, col. */
 float game_cell_x(const Game *game, int col);

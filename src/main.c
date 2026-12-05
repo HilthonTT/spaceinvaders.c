@@ -58,6 +58,15 @@ unsigned app_seed(App *a) {
          (unsigned)(unsigned long long)(GetTime() * 1e6);
 }
 
+int app_today(void) {
+  time_t now = time(NULL);
+  const struct tm *t = localtime(&now);
+  if (t == NULL) {
+    return 0;
+  }
+  return (t->tm_year + 1900) * 10000 + (t->tm_mon + 1) * 100 + t->tm_mday;
+}
+
 /* ---- Saved files ---- */
 
 static void data_dir(char *out, size_t size) {
@@ -470,6 +479,7 @@ static bool parse_args(int argc, char **argv, Options *o) {
      play WAVE                          start a game at a wave
      autoplay on|off                    let the computer play
      score N                            set the score
+     combo N                            set the hits in a row
      power rapid|spread|shield|life     give the player a power-up
      overlay pause|none                 open or close the pause menu
      kill                               destroy every alien
@@ -493,6 +503,10 @@ static bool capture_command(const char *command, const char *args) {
   }
   if (strcmp(command, "autoplay") == 0) {
     app.autoplay = strcmp(args, "on") == 0;
+    return true;
+  }
+  if (strcmp(command, "combo") == 0) {
+    app.game.combo = atoi(args);
     return true;
   }
   if (strcmp(command, "score") == 0) {

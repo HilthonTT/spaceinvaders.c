@@ -156,8 +156,12 @@ static void test_player_hit_and_game_over(void) {
   for (int life = START_LIVES; life > 0; life--) {
     game.player.invulnerable = 0.0f;
     Bullet *b = &game.alien_bullets[0];
-    *b = (Bullet){true, BULLET_PLASMA, game.player.x, (float)PLAYER_Y + 8.0f,
-                  0.0f, 10.0f,         0.0f};
+    *b = (Bullet){.active = true,
+                  .kind = BULLET_PLASMA,
+                  .x = game.player.x,
+                  .y = (float)PLAYER_Y + 8.0f,
+                  .vx = 0.0f,
+                  .vy = 10.0f};
     game_update(&game, IDLE, DT);
     EXPECT(saw_event(&game, EVENT_PLAYER_HIT));
     EXPECT_EQ(game.player.lives, life - 1);
@@ -171,8 +175,12 @@ static void test_respawn_is_safe(void) {
   start_playing(&game, 6);
   game.player.invulnerable = 0.0f;
   game.player.x = 30.0f;
-  game.alien_bullets[0] = (Bullet){
-      true, BULLET_PLASMA, 30.0f, (float)PLAYER_Y + 8.0f, 0.0f, 10.0f, 0.0f};
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = 30.0f,
+                                   .y = (float)PLAYER_Y + 8.0f,
+                                   .vx = 0.0f,
+                                   .vy = 10.0f};
   game_update(&game, IDLE, DT);
   run(&game, IDLE, 2.0f);
   EXPECT(game_player_flying(&game));
@@ -184,9 +192,12 @@ static void test_shield_absorbs_a_hit(void) {
   start_playing(&game, 7);
   game.player.invulnerable = 0.0f;
   game_give_power(&game, POWER_SHIELD);
-  game.alien_bullets[0] =
-      (Bullet){true, BULLET_PLASMA, game.player.x, (float)PLAYER_Y + 8.0f,
-               0.0f, 10.0f,         0.0f};
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = game.player.x,
+                                   .y = (float)PLAYER_Y + 8.0f,
+                                   .vx = 0.0f,
+                                   .vy = 10.0f};
   game_update(&game, IDLE, DT);
   EXPECT(saw_event(&game, EVENT_SHIELD_HIT));
   EXPECT_EQ(game.player.lives, START_LIVES);
@@ -312,10 +323,18 @@ static void test_bullets_clash(void) {
   start_playing(&game, 13);
   clear_bunkers(&game);
   game.formation.fire_timer = 1e6f;
-  game.player_bullets[0] =
-      (Bullet){true, BULLET_PLAYER, 100.0f, 150.0f, 0.0f, -300.0f, 0.0f};
-  game.alien_bullets[0] =
-      (Bullet){true, BULLET_PLASMA, 100.0f, 140.0f, 0.0f, 100.0f, 0.0f};
+  game.player_bullets[0] = (Bullet){.active = true,
+                                    .kind = BULLET_PLAYER,
+                                    .x = 100.0f,
+                                    .y = 150.0f,
+                                    .vx = 0.0f,
+                                    .vy = -300.0f};
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = 100.0f,
+                                   .y = 140.0f,
+                                   .vx = 0.0f,
+                                   .vy = 100.0f};
   game_update(&game, IDLE, DT);
   EXPECT(saw_event(&game, EVENT_BULLETS_CLASH));
   EXPECT(!game.player_bullets[0].active);
@@ -370,8 +389,12 @@ static void test_mothership_kills_are_counted(void) {
   clear_bunkers(&game);
   game.formation.fire_timer = 1e6f;
   game.ufo = (Ufo){.active = true, .x = 100.0f, .dir = 1.0f};
-  game.player_bullets[0] = (Bullet){
-      true, BULLET_PLAYER, 100.0f, (float)UFO_Y + 4.0f, 0.0f, -10.0f, 0.0f};
+  game.player_bullets[0] = (Bullet){.active = true,
+                                    .kind = BULLET_PLAYER,
+                                    .x = 100.0f,
+                                    .y = (float)UFO_Y + 4.0f,
+                                    .vx = 0.0f,
+                                    .vy = -10.0f};
   game_update(&game, IDLE, DT);
   EXPECT(saw_event(&game, EVENT_UFO_KILLED));
   EXPECT_EQ(game.ufos_downed, 1);
@@ -391,6 +414,335 @@ static void test_same_seed_same_game(void) {
   EXPECT_EQ(a.player.lives, b.player.lives);
   EXPECT_EQ(a.formation.alive, b.formation.alive);
   EXPECT(a.shots > 0);
+}
+
+/* Puts a player bullet just under the alien at r, c, about to hit it. */
+static void shoot_at(Game *g, int r, int c, int volley) {
+  for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
+    if (!g->player_bullets[i].active) {
+      g->player_bullets[i] = (Bullet){.active = true,
+                                      .kind = BULLET_PLAYER,
+                                      .x = game_alien_x(g, r, c),
+                                      .y = game_alien_y(g, r, c) + 4.0f,
+                                      .vy = -10.0f,
+                                      .volley = volley};
+      return;
+    }
+  }
+}
+
+/* Puts a player bullet at the top of the screen, about to miss. */
+static void miss(Game *g, float x, int volley) {
+  for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
+    if (!g->player_bullets[i].active) {
+      g->player_bullets[i] = (Bullet){.active = true,
+                                      .kind = BULLET_PLAYER,
+                                      .x = x,
+                                      .y = -7.9f,
+                                      .vy = -300.0f,
+                                      .volley = volley};
+      return;
+    }
+  }
+}
+
+/* A quiet game: no alien fire, no dives, no bunkers in the way. */
+static void start_quiet(Game *g, uint32_t seed, int wave) {
+  game_init(g, seed, wave, DIFFICULTY_NORMAL);
+  run(g, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  g->player.invulnerable = 1e6f;
+  g->formation.fire_timer = 1e6f;
+  g->formation.dive_timer = 1e6f;
+  g->formation.step_timer = 1e6f;
+  clear_bunkers(g);
+}
+
+static void test_combo_multiplies_score(void) {
+  start_quiet(&game, 20, 1);
+  EXPECT_EQ(game_multiplier(&game), 1);
+  /* The top row of the classic layout is darts. */
+  for (int c = 0; c < COMBO_STEP; c++) {
+    shoot_at(&game, 0, c, 100 + c);
+    game_update(&game, IDLE, DT);
+  }
+  EXPECT_EQ(game.combo, COMBO_STEP);
+  EXPECT_EQ(game_multiplier(&game), 2);
+  EXPECT(saw_event(&game, EVENT_COMBO_UP));
+
+  int score = game.score;
+  shoot_at(&game, 1, 0, 200);
+  game_update(&game, IDLE, DT);
+  EXPECT_EQ(game.score - score, 2 * game_alien_points(ALIEN_CRAB));
+  EXPECT(saw_event(&game, EVENT_POINTS));
+
+  /* A miss breaks it. */
+  miss(&game, 50.0f, 300);
+  game_update(&game, IDLE, DT);
+  EXPECT_EQ(game.combo, 0);
+  EXPECT(saw_event(&game, EVENT_COMBO_LOST));
+  EXPECT_EQ(game.best_combo, COMBO_STEP + 1);
+}
+
+static void test_combo_caps(void) {
+  start_quiet(&game, 21, 1);
+  game.combo = COMBO_STEP * (MULTIPLIER_MAX + 3);
+  EXPECT_EQ(game_multiplier(&game), MULTIPLIER_MAX);
+}
+
+/* The side shots of a spread volley that hits do not break the combo. */
+static void test_spread_volley_keeps_combo(void) {
+  start_quiet(&game, 22, 1);
+  game.combo = 5;
+  shoot_at(&game, 0, 3, 7);
+  miss(&game, 20.0f, 7);
+  miss(&game, 360.0f, 7);
+  game_update(&game, IDLE, DT);
+  run(&game, IDLE, 0.1f);
+  EXPECT_EQ(game.combo, 6);
+
+  /* A volley that hits nothing does. */
+  miss(&game, 20.0f, 8);
+  miss(&game, 360.0f, 8);
+  run(&game, IDLE, 0.1f);
+  EXPECT_EQ(game.combo, 0);
+}
+
+static void test_losing_a_ship_breaks_combo(void) {
+  start_quiet(&game, 23, 1);
+  game.combo = 20;
+  game.player.invulnerable = 0.0f;
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = game.player.x,
+                                   .y = (float)PLAYER_Y + 8.0f,
+                                   .vy = 10.0f};
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_PLAYER_HIT));
+  EXPECT_EQ(game.combo, 0);
+}
+
+static void test_graze_scores(void) {
+  start_quiet(&game, 24, 1);
+  game.player.invulnerable = 0.0f;
+  game.player.x = 200.0f;
+  /* Falls just past the right wing. */
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = 200.0f + 12.0f,
+                                   .y = (float)PLAYER_Y - 20.0f,
+                                   .vy = 120.0f};
+  int score = game.score;
+  EXPECT(run_until(&game, IDLE, EVENT_GRAZE, 1.0f));
+  EXPECT_EQ(game.grazes, 1);
+  EXPECT_EQ(game.score - score, GRAZE_POINTS);
+  EXPECT_EQ(game.player.lives, START_LIVES);
+  /* Once only. */
+  run(&game, IDLE, 0.5f);
+  EXPECT_EQ(game.grazes, 1);
+}
+
+static void test_no_graze_when_hit(void) {
+  start_quiet(&game, 25, 1);
+  game.player.invulnerable = 0.0f;
+  game.alien_bullets[0] = (Bullet){.active = true,
+                                   .kind = BULLET_PLASMA,
+                                   .x = game.player.x,
+                                   .y = (float)PLAYER_Y - 20.0f,
+                                   .vy = 120.0f};
+  EXPECT(run_until(&game, IDLE, EVENT_PLAYER_HIT, 1.0f));
+  run(&game, IDLE, 0.5f);
+  EXPECT_EQ(game.grazes, 0);
+}
+
+static void test_point_blank_doubles(void) {
+  start_quiet(&game, 26, 1);
+  /* Bring the formation down so its bottom row is past the line. */
+  game.formation.y = (float)POINT_BLANK_Y + 4.0f -
+                     ((float)FORMATION_ROWS - 0.5f) * (float)CELL_HEIGHT;
+  int score = game.score;
+  shoot_at(&game, FORMATION_ROWS - 1, 4, 1);
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_POINT_BLANK));
+  EXPECT_EQ(game.score - score, 2 * game_alien_points(ALIEN_BRUTE));
+}
+
+static void test_armoured_brutes(void) {
+  EXPECT_EQ(waves_get(1, DIFFICULTY_NORMAL).brute_hp, 1);
+  start_quiet(&game, 27, 3);
+  /* Only the front row wears armour. */
+  int r = FORMATION_ROWS - 1;
+  int c = -1;
+  for (int j = 0; j < FORMATION_COLUMNS && c < 0; j++) {
+    if (game.aliens[r][j].state == ALIEN_ALIVE &&
+        game.aliens[r][j].kind == ALIEN_BRUTE) {
+      c = j;
+    }
+  }
+  EXPECT(c >= 0);
+  for (int i = 0; i < r; i++) {
+    for (int j = 0; j < FORMATION_COLUMNS; j++) {
+      if (game.aliens[i][j].kind == ALIEN_BRUTE &&
+          game.aliens[i][j].state == ALIEN_ALIVE) {
+        EXPECT_EQ(game.aliens[i][j].hp, 1);
+      }
+    }
+  }
+  EXPECT_EQ(game.aliens[r][c].hp, 2);
+  int score = game.score;
+  shoot_at(&game, r, c, 1);
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_ALIEN_HURT));
+  EXPECT_EQ(game.aliens[r][c].state, ALIEN_ALIVE);
+  EXPECT_EQ(game.score, score);
+  EXPECT_EQ(game.combo, 1);
+  shoot_at(&game, r, c, 2);
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_ALIEN_KILLED));
+}
+
+static int find_diver(const Game *g) {
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      if (g->aliens[r][c].state == ALIEN_DIVING) {
+        return r * FORMATION_COLUMNS + c;
+      }
+    }
+  }
+  return -1;
+}
+
+static void test_no_dives_on_wave_one(void) {
+  start_playing(&game, 28);
+  game.formation.fire_timer = 1e6f;
+  for (int i = 0; i < frames(20.0f); i++) {
+    game_update(&game, IDLE, DT);
+    EXPECT(!saw_event(&game, EVENT_ALIEN_DIVE));
+  }
+}
+
+static void test_aliens_dive_and_return(void) {
+  game_init(&game, 29, 2, DIFFICULTY_NORMAL);
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  game.player.invulnerable = 1e6f;
+  game.formation.fire_timer = 1e6f;
+  game.player.x = 20.0f;
+  EXPECT(run_until(&game, IDLE, EVENT_ALIEN_DIVE, 20.0f));
+  int d = find_diver(&game);
+  EXPECT(d >= 0);
+  int r = d / FORMATION_COLUMNS;
+  int c = d % FORMATION_COLUMNS;
+  EXPECT(game.aliens[r][c].kind != ALIEN_BRUTE);
+  EXPECT_EQ(game.formation.alive, game.formation.total);
+
+  /* It goes off the bottom and comes back to its place. */
+  bool below = false;
+  for (int i = 0; i < frames(15.0f); i++) {
+    game_update(&game, IDLE, DT);
+    if (game.aliens[r][c].state != ALIEN_DIVING) {
+      break;
+    }
+    below = below || game.aliens[r][c].stage == DIVE_RETURN;
+  }
+  EXPECT(below);
+  EXPECT_EQ(game.aliens[r][c].state, ALIEN_ALIVE);
+}
+
+static void test_shooting_a_diver_doubles(void) {
+  game_init(&game, 30, 2, DIFFICULTY_NORMAL);
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  game.player.invulnerable = 1e6f;
+  game.formation.fire_timer = 1e6f;
+  EXPECT(run_until(&game, IDLE, EVENT_ALIEN_DIVE, 20.0f));
+  run(&game, IDLE, 0.3f);
+  int d = find_diver(&game);
+  EXPECT(d >= 0);
+  int r = d / FORMATION_COLUMNS;
+  int c = d % FORMATION_COLUMNS;
+  int score = game.score;
+  shoot_at(&game, r, c, 1);
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_ALIEN_KILLED));
+  EXPECT_EQ(game.score - score, 2 * game_alien_points(game.aliens[r][c].kind));
+}
+
+static void test_diver_crashes_into_ship(void) {
+  game_init(&game, 31, 2, DIFFICULTY_NORMAL);
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  game.player.invulnerable = 1e6f;
+  game.formation.fire_timer = 1e6f;
+  EXPECT(run_until(&game, IDLE, EVENT_ALIEN_DIVE, 20.0f));
+  int d = find_diver(&game);
+  int r = d / FORMATION_COLUMNS;
+  int c = d % FORMATION_COLUMNS;
+  Alien *a = &game.aliens[r][c];
+  a->stage = DIVE_ATTACK;
+  a->fired = true;
+  a->x = game.player.x;
+  a->y = (float)PLAYER_Y + 4.0f;
+  a->vy = 100.0f;
+  game.player.invulnerable = 0.0f;
+  int score = game.score;
+  game_update(&game, IDLE, DT);
+  EXPECT(saw_event(&game, EVENT_PLAYER_HIT));
+  EXPECT_EQ(a->state, ALIEN_DYING);
+  EXPECT_EQ(game.score, score);
+  EXPECT_EQ(game.player.lives, START_LIVES - 1);
+}
+
+static void test_last_alien_is_announced(void) {
+  start_quiet(&game, 32, 1);
+  bool announced = false;
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      if (r == 0 && c == 0) {
+        continue;
+      }
+      shoot_at(&game, r, c, r * 100 + c);
+      game_update(&game, IDLE, DT);
+      if (saw_event(&game, EVENT_LAST_ALIEN)) {
+        EXPECT(!announced);
+        announced = true;
+        EXPECT_EQ(game.events[game.event_count - 1].value, 0);
+      }
+    }
+  }
+  EXPECT(announced);
+  EXPECT_EQ(game.formation.alive, 1);
+}
+
+static void test_wave_grades(void) {
+  start_quiet(&game, 33, 1);
+  /* A quick, flawless, perfectly accurate clear. */
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      shoot_at(&game, r, c, r * 100 + c);
+      game.shots++;
+      game.wave_shots++;
+      game_update(&game, IDLE, DT);
+    }
+  }
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_CLEAR, 2.0f));
+  WaveResult res = game.result;
+  EXPECT_EQ(res.clear, 100);
+  EXPECT_EQ(res.no_damage, 100);
+  EXPECT(res.speed > 0);
+  EXPECT_EQ(res.accuracy, 100);
+  EXPECT_EQ(res.total, res.clear + res.no_damage + res.speed + res.accuracy);
+
+  /* Losing a ship costs the no damage bonus; a slow clear the speed. */
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_START, 3.0f));
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  game.formation.fire_timer = 1e6f;
+  game.formation.dive_timer = 1e6f;
+  game.formation.step_timer = 1e6f;
+  game.wave_ships_lost = 1;
+  game.phase_time = 100.0f;
+  game_kill_all_aliens(&game);
+  EXPECT(run_until(&game, IDLE, EVENT_WAVE_CLEAR, 2.0f));
+  EXPECT_EQ(game.result.clear, 200);
+  EXPECT_EQ(game.result.no_damage, 0);
+  EXPECT_EQ(game.result.speed, 0);
+  EXPECT_EQ(game.result.accuracy, 0);
 }
 
 int main(void) {
@@ -414,5 +766,19 @@ int main(void) {
   RUN_TEST(test_difficulty_sets_lives_and_waves);
   RUN_TEST(test_mothership_kills_are_counted);
   RUN_TEST(test_same_seed_same_game);
+  RUN_TEST(test_combo_multiplies_score);
+  RUN_TEST(test_combo_caps);
+  RUN_TEST(test_spread_volley_keeps_combo);
+  RUN_TEST(test_losing_a_ship_breaks_combo);
+  RUN_TEST(test_graze_scores);
+  RUN_TEST(test_no_graze_when_hit);
+  RUN_TEST(test_point_blank_doubles);
+  RUN_TEST(test_armoured_brutes);
+  RUN_TEST(test_no_dives_on_wave_one);
+  RUN_TEST(test_aliens_dive_and_return);
+  RUN_TEST(test_shooting_a_diver_doubles);
+  RUN_TEST(test_diver_crashes_into_ship);
+  RUN_TEST(test_last_alien_is_announced);
+  RUN_TEST(test_wave_grades);
   return TEST_REPORT();
 }

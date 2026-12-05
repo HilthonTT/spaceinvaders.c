@@ -66,6 +66,14 @@ typedef struct {
   int start_wave;
   /* Whether this game is in the lasting stats yet. */
   bool recorded;
+  /* A daily run: everyone gets the same seed on the same day, at normal
+     difficulty. daily_date is the day, as YYYYMMDD. */
+  bool daily;
+  int daily_date;
+  /* Whether the daily run beat the day's best. */
+  bool daily_record;
+  /* Seconds the game stays frozen for, to give big hits weight. */
+  float hitstop;
 } PlayState;
 
 typedef struct {
@@ -132,5 +140,8 @@ void app_apply_settings(App *app);
 
 /* A seed for a new game. */
 unsigned app_seed(App *app);
+
+/* Today's local date as YYYYMMDD, for the daily run. */
+int app_today(void);
 
 #endif
