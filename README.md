@@ -7,23 +7,28 @@
 ![The first wave, played by the built-in autopilot](docs/gameplay.gif)
 
 - A marching alien formation that speeds up as it thins out, drops a row at each edge, and wins if it lands.
-- Three kinds of alien with their own shots, a mothership that drifts over for bonus points, and the Hive Queen, a boss that attacks every fifth wave.
+- Three kinds of alien with their own shots, a mothership that drifts over for bonus points, and two bosses that take turns every fifth wave: the Hive Queen, who weaves and fires fans of shots, and the Dreadnought, a giant mothership that bombs as it sweeps and drops curtains of shots with one gap.
 - Darts and crabs that break formation and dive at you, and armoured brutes on the front row in later waves.
+- Something new every ten waves: from wave 11 two more formations and brutes that dive too, from wave 21 armoured darts and divers that fire twice, and from wave 31 a faster hive. The wave banner says what is new.
 - A score multiplier for hits in a row, points for grazing past bullets and for close kills, and graded bonuses for clearing a wave quickly, accurately and without losing a ship.
 - A daily run with the same seed for everyone that day.
-- Four formations (block, chevron, fortress and checker), each wave harder than the last.
+- Six formations (block, chevron, fortress and checker, then diamond and pincer from wave 11), each wave harder than the last until wave 11.
 - Bunkers that erode pixel by pixel, from your shots, theirs, and aliens marching through them.
 - Power-ups: rapid fire, spread shot, a shield and extra ships.
 - Three difficulties. Easy gives you four ships and slower, sparser fire; hard gives you two and a faster, angrier hive.
-- A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, Hive Queens, accuracy and time played.
+- A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, bosses, accuracy and time played.
 - Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
-- Settings for difficulty, sound and march beat volume, scanlines and fullscreen, and keys you can rebind.
+- Settings for difficulty, sound and beat and music volume, scanlines and fullscreen, and keys you can rebind.
 - Accessibility settings: screen shake, reduced flashing, a colour-blind palette, outlined enemy shots, and the size and side of the touch buttons.
 - All the art and sound are built into the program, so it is a single file to run.
 
 | The Hive Queen                          | Wave 3                                 |
 | --------------------------------------- | -------------------------------------- |
 | ![Boss fight](docs/boss.gif)            | ![Wave 3](docs/screenshot.png)         |
+
+| The Dreadnought                                  | Accessibility                                |
+| ------------------------------------------------ | -------------------------------------------- |
+| ![The Dreadnought](docs/dreadnought.png)         | ![Accessibility](docs/accessibility.png)     |
 
 | Main menu                   | How to play                   |
 | --------------------------- | ----------------------------- |
@@ -40,10 +45,6 @@
 | Controls                       | Your stats                   |
 | ------------------------------ | ---------------------------- |
 | ![Controls](docs/controls.png) | ![Your stats](docs/stats.png) |
-
-| Accessibility                            |
-| ---------------------------------------- |
-| ![Accessibility](docs/accessibility.png) |
 
 ## Download
 
@@ -116,13 +117,13 @@ Power-ups fall from shot aliens now and then, and always from the mothership:
 
 | Difficulty | Ships | The hive                                                        |
 | ---------- | ----- | --------------------------------------------------------------- |
-| Easy       | 4     | marches 20% slower, fires a third as often and fewer shots at once; the Hive Queen has a quarter less health |
+| Easy       | 4     | marches 20% slower, fires a third as often and fewer shots at once; the bosses have a quarter less health |
 | Normal     | 3     | as described above                                              |
-| Hard       | 2     | marches 15% faster, fires 30% more often with two more shots allowed; the Hive Queen has a quarter more health |
+| Hard       | 2     | marches 15% faster, fires 30% more often with two more shots allowed; the bosses have a quarter more health |
 
 Easy and hard scores are tagged in the high score table, so the table stays fair. Turn the high scores screen with left and right to see **your stats**, totalled over every game: a game counts when it ends or when you leave it, and only games started at wave 1 count towards the best wave.
 
-The march beat volume sets the four-note beat the formation marches to; the game has no other music.
+The beat and music volume sets the four-note beat the formation marches to and the music of the boss fights.
 
 **Settings > Accessibility** has the rest: screen shake; reduce flashing, which drops the white flashes over the screen and the boss and keeps warnings and blinking text steady; a colour-blind mode, which uses blue and orange where the game uses green and red; outlined enemy shots, which puts a bright frame round every shot fired at you; and the size of the touch buttons and which side the fire button is on.
 
@@ -151,7 +152,7 @@ site/           the GitHub Pages site
 .github/        the CI, release and Pages workflows
 ```
 
-The rules in `src/` never touch raylib, so `make test` runs them headless: marching and dropping, shooting and scoring, bunker damage, power-ups, the boss fight, wave progression, game over, and that a seeded game plays out the same every time.
+The rules in `src/` never touch raylib, so `make test` runs them headless: marching and dropping, shooting and scoring, bunker damage, power-ups, both boss fights, wave progression, game over, and that a seeded game plays out the same every time.
 
 ## Screenshots and GIFs
 
@@ -190,7 +191,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 - `assets/sprites/aliens.png` (with its Aseprite source) and `assets/sprites/invaders.png`, the PICO-8 style sheet: the alien, ship, boss and power-up art supplied with this project. See [`assets/sprites/CREDITS.txt`](assets/sprites/CREDITS.txt).
 - Everything else is by [Kenney](https://kenney.nl), released under CC0: UI Pack: Pixel Adventure (panels, buttons, ribbons and toggles; `assets/ui/panel.png` is its tile 19 with the notches filled and a dark centre), Sci-Fi Sounds, Input Prompts, Cursor Pixel Pack and Emotes Pack. See the `LICENSE*.txt` files in [`assets/`](assets).
 - Text uses raylib's built-in pixel font.
-- The march beat and the jingles are synthesized by the game.
+- The march beat, the boss music and the jingles are synthesized by the game.
 
 ## License
 

@@ -74,9 +74,8 @@ static void draw_stats_page(App *a) {
   snprintf(values[6], sizeof(values[6]), "%d / %d", st->hits, st->shots);
   format_duration(values[7], sizeof(values[7]), st->seconds);
   static const char *const LABELS[8] = {
-      "Games played",     "Best wave",          "Total score",
-      "Aliens destroyed", "Motherships downed", "Hive Queens beaten",
-      "Hits / shots",     "Time played",
+      "Games played",       "Best wave",     "Total score",  "Aliens destroyed",
+      "Motherships downed", "Bosses beaten", "Hits / shots", "Time played",
   };
 
   float left = p.x + 54.0f;

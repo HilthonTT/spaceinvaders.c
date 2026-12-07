@@ -217,6 +217,9 @@ Box game_ufo_box(const Game *g) {
 }
 
 Box game_boss_box(const Game *g) {
+  if (g->boss.kind == BOSS_DREADNOUGHT) {
+    return (Box){g->boss.x - 46.0f, g->boss.y - 11.0f, 92.0f, 22.0f};
+  }
   return (Box){g->boss.x - 26.0f, g->boss.y - 20.0f, 52.0f, 38.0f};
 }
 
@@ -275,7 +278,8 @@ static void start_wave(Game *g, int wave) {
 
   if (g->info.boss) {
     g->phase = PHASE_BOSS_WARNING;
-    game_emit(g, EVENT_BOSS_WARNING, (float)FIELD_WIDTH / 2, 0.0f, 0);
+    game_emit(g, EVENT_BOSS_WARNING, (float)FIELD_WIDTH / 2, 0.0f,
+              (int)g->info.boss_kind);
     return;
   }
 

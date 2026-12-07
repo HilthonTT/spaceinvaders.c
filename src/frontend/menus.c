@@ -197,6 +197,9 @@ void menus_update(App *a) {
     update_demo(a);
   }
   assets_update_hum(&a->assets, false);
+  /* Settings opened from the pause menu hold the boss music too. */
+  assets_update_music(&a->assets,
+                      over_paused_game(a) ? MUSIC_PAUSED : MUSIC_OFF, 1.0f);
 
   switch (a->screen) {
   case SCREEN_MENU:

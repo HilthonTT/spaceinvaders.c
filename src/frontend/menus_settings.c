@@ -103,7 +103,7 @@ static const char *option_label(Option option) {
   case OPT_SFX:
     return "Sound effects";
   case OPT_BEAT:
-    return "March beat";
+    return "Beat & music";
   case OPT_SCANLINES:
     return "Scanlines";
   case OPT_FULLSCREEN:

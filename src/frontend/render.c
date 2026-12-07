@@ -208,9 +208,8 @@ static void draw_aliens(const Assets *assets, const Game *g, float time) {
                     : (g->formation.steps + (int)(time * 6.0f) + c + r) % 8;
         src = a->flash > 0.0f ? alien_rect(a->kind, ROW_HURT, 1)
                               : alien_rect(a->kind, ROW_IDLE, f);
-        /* An armoured brute with its armour cracked glows red. */
-        if (a->kind == ALIEN_BRUTE && a->hp < g->info.brute_hp &&
-            r == FORMATION_ROWS - 1) {
+        /* An armoured alien with its armour cracked glows red. */
+        if (a->hp < a->hp_max) {
           tint = ui_palette()->cracked;
         }
         break;
@@ -246,8 +245,13 @@ static void draw_boss(const Assets *assets, const Game *g, float time) {
   if (!b->active) {
     return;
   }
-  float x = b->x - 32.0f;
-  float y = b->y - 24.0f;
+  /* The Dreadnought is the mothership twice the size, in a red glow. */
+  bool dread = b->kind == BOSS_DREADNOUGHT;
+  Tex sheet = dread ? TEX_ALIENS : TEX_INVADERS;
+  Rectangle src =
+      dread ? render_ufo_frame((int)(time * 6.0f)) : render_boss_frame();
+  float x = b->x - src.width;
+  float y = b->y - src.height;
   Color tint = WHITE;
   if (b->dying > 0.0f) {
     x += sinf(time * 70.0f) * 2.0f;
@@ -255,12 +259,14 @@ static void draw_boss(const Assets *assets, const Game *g, float time) {
     tint.a = (unsigned char)(255.0f * fmaxf(0.0f, fade));
   }
   /* A shadowy glow underneath. */
-  DrawCircleGradient((int)b->x, (int)b->y, 46.0f, (Color){0, 228, 54, 40},
-                     (Color){0, 228, 54, 0});
-  sprite(assets, TEX_INVADERS, render_boss_frame(), x, y, 2.0f, tint);
+  Color glow = dread ? (Color){255, 0, 77, 80} : (Color){0, 228, 54, 40};
+  Color fade = glow;
+  fade.a = 0;
+  DrawCircleGradient((int)b->x, (int)b->y, dread ? 70.0f : 46.0f, glow, fade);
+  sprite(assets, sheet, src, x, y, 2.0f, tint);
   if (b->flash > 0.0f && !ui_settings()->reduce_flashing) {
     BeginBlendMode(BLEND_ADDITIVE);
-    sprite(assets, TEX_INVADERS, render_boss_frame(), x, y, 2.0f, tint);
+    sprite(assets, sheet, src, x, y, 2.0f, tint);
     EndBlendMode();
   }
 }
@@ -462,15 +468,17 @@ static void draw_boss_bar(const Game *g) {
   float w = 528.0f;
   float x = (UI_WIDTH_F - w) / 2;
   float y = 63.0f;
-  ui_text_centered("HIVE QUEEN", UI_WIDTH_F / 2.0f, y, 20, UI_RED);
+  ui_text_centered(TextToUpper(waves_boss_name(b->kind)), UI_WIDTH_F / 2.0f, y,
+                   20, UI_RED);
   float fraction = (float)b->hp / (float)b->hp_max;
   ui_bar((Rectangle){x, y + 27.0f, w, 21.0f}, fraction,
          fraction < 0.33f ? UI_BAR_RED : UI_BAR_YELLOW);
 }
 
-/* A big centred title with a subtitle, fading in and out over length. */
-static void banner(const char *title, const char *subtitle, float t,
-                   float length, Color color) {
+/* A big centred title with a subtitle, and news under it, fading in and
+   out over length. */
+static void banner(const char *title, const char *subtitle, const char *news,
+                   float t, float length, Color color) {
   float in = fminf(1.0f, t / 0.25f);
   float out = fminf(1.0f, (length - t) / 0.35f);
   float a = fmaxf(0.0f, fminf(in, out));
@@ -491,12 +499,18 @@ static void banner(const char *title, const char *subtitle, float t,
   if (subtitle != NULL) {
     ui_text_centered(subtitle, UI_WIDTH_F / 2.0f, y + 66.0f, 20, sub);
   }
+  if (news != NULL) {
+    Color n = UI_ACCENT;
+    n.a = c.a;
+    ui_text_centered(news, UI_WIDTH_F / 2.0f, y + 96.0f, 20, n);
+  }
 }
 
 static const char *layout_name(int layout) {
-  static const char *const NAMES[] = {"Block formation", "Chevron formation",
-                                      "Fortress formation",
-                                      "Checker formation"};
+  static const char *const NAMES[] = {
+      "Block formation",   "Chevron formation", "Fortress formation",
+      "Checker formation", "Diamond formation", "Pincer formation",
+  };
   int n = (int)(sizeof(NAMES) / sizeof(NAMES[0]));
   return layout >= 0 && layout < n ? NAMES[layout] : "";
 }
@@ -544,7 +558,8 @@ void render_hud(const App *app, const Game *g) {
   switch (g->phase) {
   case PHASE_WAVE_INTRO:
     snprintf(text, sizeof(text), "WAVE %d", g->wave);
-    banner(text, layout_name(g->info.layout), t,
+    banner(text, layout_name(g->info.layout),
+           waves_news(g->wave, g->difficulty), t,
            game_phase_length(PHASE_WAVE_INTRO), UI_CYAN);
     if (g->wave == 1) {
       static const Prompt PROMPTS[] = {PROMPT_MOVE, PROMPT_FIRE, PROMPT_PAUSE};
@@ -575,13 +590,19 @@ void render_hud(const App *app, const Game *g) {
     if (n > 0 && (size_t)n < sizeof(parts)) {
       snprintf(parts + n, sizeof(parts) - (size_t)n, "   = +%d", r->total);
     }
-    banner(g->info.boss ? "QUEEN DEFEATED" : "WAVE CLEARED", parts, t,
-           game_phase_length(PHASE_WAVE_CLEAR), UI_GREEN);
+    const char *title = !g->info.boss ? "WAVE CLEARED"
+                        : g->info.boss_kind == BOSS_DREADNOUGHT
+                            ? "DREADNOUGHT DOWN"
+                            : "QUEEN DEFEATED";
+    banner(title, parts, NULL, t, game_phase_length(PHASE_WAVE_CLEAR),
+           UI_GREEN);
     break;
   }
   case PHASE_BOSS_WARNING:
-    banner("", "The Hive Queen approaches", t,
-           game_phase_length(PHASE_BOSS_WARNING), UI_RED);
+    banner("",
+           g->info.boss_kind == BOSS_DREADNOUGHT ? "The Dreadnought approaches"
+                                                 : "The Hive Queen approaches",
+           NULL, t, game_phase_length(PHASE_BOSS_WARNING), UI_RED);
     break;
   case PHASE_PLAYING:
   case PHASE_GAME_OVER:

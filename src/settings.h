@@ -38,7 +38,7 @@ typedef int KeyBindings[BIND_COUNT][SETTINGS_KEYS];
 typedef struct {
   /* 0 to SETTINGS_VOLUME_MAX. */
   int sfx_volume;
-  /* The four-note beat the formation marches to. */
+  /* The four-note beat the formation marches to, and the boss music. */
   int beat_volume;
   bool screen_shake;
   /* No white flashes over the screen or the boss, and steady warnings

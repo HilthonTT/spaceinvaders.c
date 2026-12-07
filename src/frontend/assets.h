@@ -79,6 +79,15 @@ typedef enum {
   SFX_COUNT,
 } Sfx;
 
+/* What the boss music should do. */
+typedef enum {
+  /* Stopped, starting from the top next time. */
+  MUSIC_OFF,
+  /* Held where it is, as the game is paused. */
+  MUSIC_PAUSED,
+  MUSIC_ON,
+} MusicMode;
+
 /* Copies of each sound, so quick repeats overlap instead of cutting off. */
 enum { SFX_VOICES = 3 };
 
@@ -92,6 +101,12 @@ typedef struct {
   Music ufo_hum;
   bool has_hum;
   bool hum_playing;
+  /* The boss music, made at load time; boss_wav holds the WAV file it
+     streams from. */
+  Music boss_music;
+  unsigned char *boss_wav;
+  bool has_music;
+  MusicMode music_mode;
   bool audio;
   /* 0 to 1. */
   float sfx_volume;
@@ -110,5 +125,9 @@ void assets_play_pitched(Assets *assets, Sfx sfx, float pitch);
 
 /* Keeps the mothership hum playing while on. Call once a frame. */
 void assets_update_hum(Assets *assets, bool on);
+
+/* Plays, pauses or stops the boss music, at level (0 to 1) of the beat
+   volume, for fading out. Call once a frame. */
+void assets_update_music(Assets *assets, MusicMode mode, float level);
 
 #endif

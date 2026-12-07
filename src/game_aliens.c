@@ -23,8 +23,10 @@ static const float DIVE_SPEED = 105.0f;
 static const float DIVE_ACCEL = 220.0f;
 static const float DIVE_STEER = 70.0f;
 static const float DIVE_RETURN_SPEED = 95.0f;
-/* Where a diving alien fires its one shot. */
+/* Where a diving alien fires its first shot, and how much lower each
+   later one. */
 static const float DIVE_FIRE_Y = 110.0f;
+static const float DIVE_FIRE_GAP = 40.0f;
 
 static AlienKind kind_from_char(char c) {
   return c == 'A' ? ALIEN_DART : c == 'B' ? ALIEN_CRAB : ALIEN_BRUTE;
@@ -40,14 +42,17 @@ void aliens_spawn_wave(Game *g) {
       /* Warp in from the bottom row up, sweeping across. */
       int order = (FORMATION_ROWS - 1 - r) * FORMATION_COLUMNS + c;
       AlienKind kind = kind_from_char(row[c]);
+      /* The brutes on the front row wear armour, and later the darts on
+         the top row too. */
+      int hp = kind == ALIEN_BRUTE && r == FORMATION_ROWS - 1 ? g->info.brute_hp
+               : kind == ALIEN_DART && r == 0                 ? g->info.dart_hp
+                                                              : 1;
       g->aliens[r][c] = (Alien){
           .kind = kind,
           .state = ALIEN_SPAWNING,
           .timer = -SPAWN_STAGGER * (float)order,
-          /* The brutes on the front row wear the armour. */
-          .hp = kind == ALIEN_BRUTE && r == FORMATION_ROWS - 1
-                    ? g->info.brute_hp
-                    : 1,
+          .hp = hp,
+          .hp_max = hp,
       };
       g->formation.total++;
     }
@@ -318,12 +323,12 @@ static void start_dive(Game *g, int r, int c) {
   a->start_y = y;
   a->vx = 0.0f;
   a->vy = 0.0f;
-  a->fired = false;
+  a->shots = 0;
   game_emit(g, EVENT_ALIEN_DIVE, x, y, r * FORMATION_COLUMNS + c);
 }
 
-/* Now and then a dart or a crab breaks formation; the last alien left dives
-   whatever it is, and twice as often. */
+/* Now and then a dart or a crab breaks formation, and in later waves a
+   brute; the last alien left dives whatever it is, and twice as often. */
 void aliens_maybe_dive(Game *g, float dt) {
   Formation *f = &g->formation;
   if (g->info.dive_interval <= 0.0f || f->alive <= 0) {
@@ -345,7 +350,8 @@ void aliens_maybe_dive(Game *g, float dt) {
   for (int r = 0; r < FORMATION_ROWS; r++) {
     for (int c = 0; c < FORMATION_COLUMNS; c++) {
       const Alien *a = &g->aliens[r][c];
-      if (a->state == ALIEN_ALIVE && (last || a->kind != ALIEN_BRUTE)) {
+      if (a->state == ALIEN_ALIVE &&
+          (last || a->kind != ALIEN_BRUTE || g->info.brutes_dive)) {
         candidates[n++] = r * FORMATION_COLUMNS + c;
       }
     }
@@ -358,7 +364,7 @@ void aliens_maybe_dive(Game *g, float dt) {
 }
 
 static void dive_fire(Game *g, Alien *a) {
-  a->fired = true;
+  a->shots++;
   if (!game_player_flying(g) ||
       bullets_active(g->alien_bullets, ALIEN_BULLETS_MAX) >=
           g->info.bullets_max + 1) {
@@ -414,7 +420,8 @@ static void update_diver(Game *g, int r, int c, float dt) {
     a->x += a->vx * dt;
     a->y += a->vy * dt;
     a->x = fmaxf(8.0f, fminf((float)FIELD_WIDTH - 8.0f, a->x));
-    if (!a->fired && a->y >= DIVE_FIRE_Y) {
+    if (a->shots < g->info.dive_shots &&
+        a->y >= DIVE_FIRE_Y + DIVE_FIRE_GAP * (float)a->shots) {
       dive_fire(g, a);
     }
 

@@ -35,6 +35,17 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
   Hive Queen and the ship.
 - A daily run on the main menu: the same seed for everyone on the same day,
   at normal difficulty, with the day's best score kept and shown.
+- A second boss, the Dreadnought, which takes turns with the Hive Queen
+  every fifth wave: a giant mothership that sweeps from side to side
+  bombing as it goes, drops curtains of shots with one gap in them, and
+  once half beaten fires aimed pairs from both ends.
+- Boss music, synthesized by the game, that plays while a boss is on
+  screen, holds while paused and fades as the boss goes up.
+- Something new every ten waves once the difficulty levels off: from wave
+  11 the diamond and pincer formations and brutes that dive too, from wave
+  21 armoured darts on the top row and divers that fire twice, and from
+  wave 31 a faster hive every ten waves. The wave banner announces what is
+  new, including the dives, armour and crab spreads of the early waves.
 - An accessibility screen in the settings with screen shake, reduce
   flashing (no white flashes, steady warnings and blinking text), a
   colour-blind mode (blue and orange for green and red), outlined enemy
@@ -45,6 +56,9 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - Screen shake has moved to the accessibility screen.
 - The game rules are split into game.c and a file for each part of the
   playfield, and the menus into a file for each screen.
+- The March beat setting is now Beat & music, as it sets the boss music
+  too.
+- The stats count bosses beaten rather than Hive Queens.
 
 ### Fixed
 
@@ -56,6 +70,9 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - The seed for a new game, taken from the clock, was undefined once the
   game had been open for about 71 minutes.
 - Asking for a binding's key names into an empty buffer wrote past it.
+- The Hive Queen stalled for a moment whenever her bob lifted her above
+  where she flies in to, so her weave stuttered and the autopilot aimed
+  wrong.
 
 ## [1.0.0] - 2026-12-01
 
