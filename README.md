@@ -126,9 +126,12 @@ Settings, key bindings included, high scores and stats are saved in `~/.local/sh
 ```text
 src/            the game itself, plain C with no raylib: the rules, waves,
                 difficulties, random numbers, high scores, stats and
-                settings
+                settings. game.c runs the waves and phases and keeps the
+                score; game_player.c, game_aliens.c, game_bunkers.c and
+                game_boss.c each look after one part of the playfield
 src/frontend/   everything that uses raylib: drawing, effects, sound,
-                input, menus and the play screen
+                input, menus and the play screen. menus.c has the main
+                menu, and each other screen a menus_*.c of its own
 src/main.c      window, main loop, saved files and command line
 assets/         sprite sheets, UI tiles, input prompts and sounds,
                 embedded into the program at build time

@@ -26,6 +26,7 @@ make web WERROR=1     # needs Emscripten's emcc
 - Formatting is enforced by `clang-format`; do not hand-format.
 - Functions that are not part of a header's interface are `static`.
 - Every `.c` module in `src/` except `main.c` and `src/frontend/` is linked into the test binaries, so keep game rules out of the frontend to make them testable. Only `main.c` and `src/frontend/` use raylib, which keeps the tests headless.
+- The game rules are spread over `game.c` and `game_*.c`, which share `game_internal.h`; only `game.h` is for the rest of the program. The menu screens likewise share `menus_internal.h`, and `menus.h` is their interface.
 - The game never reads the clock or the frontend: it advances by the `dt` it is given and reports what happened through `game->events`, which the frontend turns into sound and effects.
 - Assets in `assets/` are embedded as `ASSET_<FILE_NAME>` byte arrays in the generated `assets_data.h`; adding a file there is enough to embed it.
 - If a change alters what the game looks like, run `make media` to refresh the README screenshots and GIFs, and `make social-preview` if it shows in the social preview. Both need a display.

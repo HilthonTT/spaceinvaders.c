@@ -36,6 +36,11 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - A daily run on the main menu: the same seed for everyone on the same day,
   at normal difficulty, with the day's best score kept and shown.
 
+### Changed
+
+- The game rules are split into game.c and a file for each part of the
+  playfield, and the menus into a file for each screen.
+
 ### Fixed
 
 - Once the formation had landed, a shot still in the air could score an
