@@ -438,9 +438,24 @@ static int clicked_item(const App *a, int count, float top) {
   return -1;
 }
 
+/* The boss music plays from when a boss arrives, fading as it goes up,
+   and holds while the game is paused. */
+static void update_music(App *a) {
+  const Game *g = &a->game;
+  const Boss *b = &g->boss;
+  MusicMode mode = MUSIC_OFF;
+  if (b->active && g->phase != PHASE_GAME_OVER) {
+    mode = a->play.overlay == OVERLAY_PAUSE ? MUSIC_PAUSED : MUSIC_ON;
+  }
+  float level = b->dying > 0.0f ? 1.0f - b->dying / 1.5f : 1.0f;
+  assets_update_music(&a->assets, mode, level);
+}
+
 void play_update(App *a) {
   PlayState *ps = &a->play;
   ps->overlay_time += a->dt;
+  /* Every frame, hitstops and pauses included, so the stream keeps up. */
+  update_music(a);
 
   switch (ps->overlay) {
   case OVERLAY_PAUSE: {
@@ -700,7 +715,7 @@ static void draw_game_over(App *a) {
   if (a->new_rank >= 0) {
     char rank[48];
     snprintf(rank, sizeof(rank), "High score #%d", a->new_rank + 1);
-    bool on = fmodf(a->time * 3.0f, 2.0f) < 1.0f;
+    bool on = ui_blink(a->time, 1.5f);
     ui_text_centered(rank, UI_WIDTH_F / 2.0f, panel.y + 96.0f, 30,
                      on ? UI_ACCENT : UI_RED);
   }

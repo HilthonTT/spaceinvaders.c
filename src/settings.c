@@ -20,6 +20,9 @@ enum {
 static const char *const DIFFICULTY_IDS[DIFFICULTY_COUNT] = {"easy", "normal",
                                                              "hard"};
 
+static const char *const TOUCH_SIZE_IDS[TOUCH_SIZE_COUNT] = {"small", "medium",
+                                                             "large"};
+
 static const char *const BINDING_IDS[BIND_COUNT] = {"left", "right", "fire",
                                                     "pause"};
 
@@ -30,6 +33,7 @@ Settings settings_default(void) {
       .screen_shake = true,
       .scanlines = true,
       .fullscreen = false,
+      .touch_size = TOUCH_SIZE_MEDIUM,
       .difficulty = DIFFICULTY_NORMAL,
       /* Escape pauses too, but is kept for the menus and not listed. */
       .keys =
@@ -41,6 +45,12 @@ Settings settings_default(void) {
               [BIND_PAUSE] = {KEY_CODE_P},
           },
   };
+}
+
+const char *settings_touch_size_name(TouchSize size) {
+  static const char *const NAMES[TOUCH_SIZE_COUNT] = {"Small", "Medium",
+                                                      "Large"};
+  return size >= 0 && size < TOUCH_SIZE_COUNT ? NAMES[size] : "";
 }
 
 const char *settings_binding_id(Binding binding) {
@@ -166,6 +176,20 @@ static void apply(Settings *s, const char *key, const char *value) {
     parse_int(value, 0, SETTINGS_VOLUME_MAX, &s->beat_volume);
   } else if (strcmp(key, "screen_shake") == 0) {
     parse_bool(value, &s->screen_shake);
+  } else if (strcmp(key, "reduce_flashing") == 0) {
+    parse_bool(value, &s->reduce_flashing);
+  } else if (strcmp(key, "colour_blind") == 0) {
+    parse_bool(value, &s->colour_blind);
+  } else if (strcmp(key, "outline_shots") == 0) {
+    parse_bool(value, &s->outline_shots);
+  } else if (strcmp(key, "touch_left_handed") == 0) {
+    parse_bool(value, &s->touch_left_handed);
+  } else if (strcmp(key, "touch_size") == 0) {
+    for (int t = 0; t < TOUCH_SIZE_COUNT; t++) {
+      if (strcmp(value, TOUCH_SIZE_IDS[t]) == 0) {
+        s->touch_size = (TouchSize)t;
+      }
+    }
   } else if (strcmp(key, "scanlines") == 0) {
     parse_bool(value, &s->scanlines);
   } else if (strcmp(key, "fullscreen") == 0) {
@@ -199,19 +223,30 @@ Settings settings_parse(const char *text) {
   return s;
 }
 
+static const char *yes_no(bool value) {
+  return value ? "true" : "false";
+}
+
 bool settings_format(const Settings *s, char *out, size_t size) {
-  int n = snprintf(
-      out, size,
-      "sfx_volume = %d\n"
-      "beat_volume = %d\n"
-      "screen_shake = %s\n"
-      "scanlines = %s\n"
-      "fullscreen = %s\n"
-      "difficulty = %s\n"
-      "# keys_ACTION = %d raylib key codes, 0 for none\n",
-      s->sfx_volume, s->beat_volume, s->screen_shake ? "true" : "false",
-      s->scanlines ? "true" : "false", s->fullscreen ? "true" : "false",
-      DIFFICULTY_IDS[s->difficulty], SETTINGS_KEYS);
+  int n = snprintf(out, size,
+                   "sfx_volume = %d\n"
+                   "beat_volume = %d\n"
+                   "screen_shake = %s\n"
+                   "reduce_flashing = %s\n"
+                   "colour_blind = %s\n"
+                   "outline_shots = %s\n"
+                   "touch_size = %s\n"
+                   "touch_left_handed = %s\n"
+                   "scanlines = %s\n"
+                   "fullscreen = %s\n"
+                   "difficulty = %s\n"
+                   "# keys_ACTION = %d raylib key codes, 0 for none\n",
+                   s->sfx_volume, s->beat_volume, yes_no(s->screen_shake),
+                   yes_no(s->reduce_flashing), yes_no(s->colour_blind),
+                   yes_no(s->outline_shots), TOUCH_SIZE_IDS[s->touch_size],
+                   yes_no(s->touch_left_handed), yes_no(s->scanlines),
+                   yes_no(s->fullscreen), DIFFICULTY_IDS[s->difficulty],
+                   SETTINGS_KEYS);
   if (n < 0 || (size_t)n >= size) {
     return false;
   }

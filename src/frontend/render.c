@@ -208,10 +208,9 @@ static void draw_aliens(const Assets *assets, const Game *g, float time) {
                     : (g->formation.steps + (int)(time * 6.0f) + c + r) % 8;
         src = a->flash > 0.0f ? alien_rect(a->kind, ROW_HURT, 1)
                               : alien_rect(a->kind, ROW_IDLE, f);
-        /* An armoured brute with its armour cracked glows red. */
-        if (a->kind == ALIEN_BRUTE && a->hp < g->info.brute_hp &&
-            r == FORMATION_ROWS - 1) {
-          tint = (Color){255, 150, 130, 255};
+        /* An armoured alien with its armour cracked glows red. */
+        if (a->hp < a->hp_max) {
+          tint = ui_palette()->cracked;
         }
         break;
       }
@@ -246,8 +245,13 @@ static void draw_boss(const Assets *assets, const Game *g, float time) {
   if (!b->active) {
     return;
   }
-  float x = b->x - 32.0f;
-  float y = b->y - 24.0f;
+  /* The Dreadnought is the mothership twice the size, in a red glow. */
+  bool dread = b->kind == BOSS_DREADNOUGHT;
+  Tex sheet = dread ? TEX_ALIENS : TEX_INVADERS;
+  Rectangle src =
+      dread ? render_ufo_frame((int)(time * 6.0f)) : render_boss_frame();
+  float x = b->x - src.width;
+  float y = b->y - src.height;
   Color tint = WHITE;
   if (b->dying > 0.0f) {
     x += sinf(time * 70.0f) * 2.0f;
@@ -255,12 +259,14 @@ static void draw_boss(const Assets *assets, const Game *g, float time) {
     tint.a = (unsigned char)(255.0f * fmaxf(0.0f, fade));
   }
   /* A shadowy glow underneath. */
-  DrawCircleGradient((int)b->x, (int)b->y, 46.0f, (Color){0, 228, 54, 40},
-                     (Color){0, 228, 54, 0});
-  sprite(assets, TEX_INVADERS, render_boss_frame(), x, y, 2.0f, tint);
-  if (b->flash > 0.0f) {
+  Color glow = dread ? (Color){255, 0, 77, 80} : (Color){0, 228, 54, 40};
+  Color fade = glow;
+  fade.a = 0;
+  DrawCircleGradient((int)b->x, (int)b->y, dread ? 70.0f : 46.0f, glow, fade);
+  sprite(assets, sheet, src, x, y, 2.0f, tint);
+  if (b->flash > 0.0f && !ui_settings()->reduce_flashing) {
     BeginBlendMode(BLEND_ADDITIVE);
-    sprite(assets, TEX_INVADERS, render_boss_frame(), x, y, 2.0f, tint);
+    sprite(assets, sheet, src, x, y, 2.0f, tint);
     EndBlendMode();
   }
 }
@@ -288,10 +294,22 @@ static void draw_bullets(const Assets *assets, const Game *g) {
              WHITE);
     }
   }
+  bool outline = ui_settings()->outline_shots;
   for (int i = 0; i < ALIEN_BULLETS_MAX; i++) {
     const Bullet *b = &g->alien_bullets[i];
     if (!b->active) {
       continue;
+    }
+    if (outline) {
+      /* A bright frame round the hit box, in a colour nothing else uses,
+         with a dark edge so it shows on light things too. */
+      Box box = game_bullet_box(b);
+      Rectangle r = {floorf(box.x) - 2.0f, floorf(box.y) - 2.0f,
+                     ceilf(box.w) + 4.0f, ceilf(box.h) + 4.0f};
+      DrawRectangleLinesEx(
+          (Rectangle){r.x - 1.0f, r.y - 1.0f, r.width + 2.0f, r.height + 2.0f},
+          1.0f, (Color){20, 0, 30, 200});
+      DrawRectangleLinesEx(r, 1.0f, (Color){255, 70, 220, 255});
     }
     Tex sheet = b->kind == BULLET_BOSS ? TEX_INVADERS : TEX_ALIENS;
     sprite(assets, sheet, bullet_rect(b), b->x - 4.0f, b->y - 4.0f, 1.0f,
@@ -304,8 +322,15 @@ static void draw_player(const Assets *assets, const Game *g, float time) {
   if (!game_player_flying(g)) {
     return;
   }
-  if (p->invulnerable > 0.0f && fmodf(time * 12.0f, 2.0f) < 1.0f) {
-    return;
+  /* Blinks while it cannot be hit; with reduced flashing it is see-through
+     instead. */
+  Color tint = WHITE;
+  if (p->invulnerable > 0.0f) {
+    if (ui_settings()->reduce_flashing) {
+      tint.a = 110;
+    } else if (fmodf(time * 12.0f, 2.0f) < 1.0f) {
+      return;
+    }
   }
 
   int frame = p->move < -0.3f ? 0 : p->move > 0.3f ? 2 : 1;
@@ -315,15 +340,20 @@ static void draw_player(const Assets *assets, const Game *g, float time) {
   /* Engine flame first, so the ship covers its top. */
   int flame = (int)(time * 15.0f) % 3;
   Rectangle fsrc = {(float)flame * 8.0f, 8.0f, 8.0f, 6.0f};
-  sprite(assets, TEX_INVADERS, fsrc, x, y + 12.0f, 2.0f, WHITE);
-  sprite(assets, TEX_INVADERS, render_ship_frame(frame), x, y, 2.0f, WHITE);
+  sprite(assets, TEX_INVADERS, fsrc, x, y + 12.0f, 2.0f, tint);
+  sprite(assets, TEX_INVADERS, render_ship_frame(frame), x, y, 2.0f, tint);
 
   if (p->shield > 0.0f) {
-    bool ending = p->shield < 2.0f && fmodf(time * 8.0f, 2.0f) < 1.0f;
-    if (!ending) {
+    /* Blinks as it runs out, or fades with reduced flashing. */
+    bool ending = p->shield < 2.0f;
+    bool calm = ui_settings()->reduce_flashing;
+    if (!ending || calm || fmodf(time * 8.0f, 2.0f) >= 1.0f) {
       float pulse = 0.5f + 0.5f * sinf(time * 6.0f);
       Color ring = P8_BLUE;
       ring.a = (unsigned char)(150.0f + 100.0f * pulse);
+      if (ending && calm) {
+        ring.a = (unsigned char)((float)ring.a * (0.3f + 0.35f * p->shield));
+      }
       Vector2 c = {p->x, y + 8.0f};
       DrawCircleGradient((int)c.x, (int)c.y, 14.0f, (Color){41, 173, 255, 0},
                          (Color){41, 173, 255, 50});
@@ -354,7 +384,7 @@ static void draw_warning(const Assets *assets, const Game *g) {
     return;
   }
   float t = g->phase_time;
-  if (fmodf(t * 3.0f, 1.0f) > 0.7f) {
+  if (!ui_settings()->reduce_flashing && fmodf(t * 3.0f, 1.0f) > 0.7f) {
     return;
   }
   /* Hazard stripes sliding across the screen. */
@@ -438,15 +468,17 @@ static void draw_boss_bar(const Game *g) {
   float w = 528.0f;
   float x = (UI_WIDTH_F - w) / 2;
   float y = 63.0f;
-  ui_text_centered("HIVE QUEEN", UI_WIDTH_F / 2.0f, y, 20, UI_RED);
+  ui_text_centered(TextToUpper(waves_boss_name(b->kind)), UI_WIDTH_F / 2.0f, y,
+                   20, UI_RED);
   float fraction = (float)b->hp / (float)b->hp_max;
   ui_bar((Rectangle){x, y + 27.0f, w, 21.0f}, fraction,
          fraction < 0.33f ? UI_BAR_RED : UI_BAR_YELLOW);
 }
 
-/* A big centred title with a subtitle, fading in and out over length. */
-static void banner(const char *title, const char *subtitle, float t,
-                   float length, Color color) {
+/* A big centred title with a subtitle, and news under it, fading in and
+   out over length. */
+static void banner(const char *title, const char *subtitle, const char *news,
+                   float t, float length, Color color) {
   float in = fminf(1.0f, t / 0.25f);
   float out = fminf(1.0f, (length - t) / 0.35f);
   float a = fmaxf(0.0f, fminf(in, out));
@@ -467,12 +499,18 @@ static void banner(const char *title, const char *subtitle, float t,
   if (subtitle != NULL) {
     ui_text_centered(subtitle, UI_WIDTH_F / 2.0f, y + 66.0f, 20, sub);
   }
+  if (news != NULL) {
+    Color n = UI_ACCENT;
+    n.a = c.a;
+    ui_text_centered(news, UI_WIDTH_F / 2.0f, y + 96.0f, 20, n);
+  }
 }
 
 static const char *layout_name(int layout) {
-  static const char *const NAMES[] = {"Block formation", "Chevron formation",
-                                      "Fortress formation",
-                                      "Checker formation"};
+  static const char *const NAMES[] = {
+      "Block formation",   "Chevron formation", "Fortress formation",
+      "Checker formation", "Diamond formation", "Pincer formation",
+  };
   int n = (int)(sizeof(NAMES) / sizeof(NAMES[0]));
   return layout >= 0 && layout < n ? NAMES[layout] : "";
 }
@@ -520,7 +558,8 @@ void render_hud(const App *app, const Game *g) {
   switch (g->phase) {
   case PHASE_WAVE_INTRO:
     snprintf(text, sizeof(text), "WAVE %d", g->wave);
-    banner(text, layout_name(g->info.layout), t,
+    banner(text, layout_name(g->info.layout),
+           waves_news(g->wave, g->difficulty), t,
            game_phase_length(PHASE_WAVE_INTRO), UI_CYAN);
     if (g->wave == 1) {
       static const Prompt PROMPTS[] = {PROMPT_MOVE, PROMPT_FIRE, PROMPT_PAUSE};
@@ -551,13 +590,19 @@ void render_hud(const App *app, const Game *g) {
     if (n > 0 && (size_t)n < sizeof(parts)) {
       snprintf(parts + n, sizeof(parts) - (size_t)n, "   = +%d", r->total);
     }
-    banner(g->info.boss ? "QUEEN DEFEATED" : "WAVE CLEARED", parts, t,
-           game_phase_length(PHASE_WAVE_CLEAR), UI_GREEN);
+    const char *title = !g->info.boss ? "WAVE CLEARED"
+                        : g->info.boss_kind == BOSS_DREADNOUGHT
+                            ? "DREADNOUGHT DOWN"
+                            : "QUEEN DEFEATED";
+    banner(title, parts, NULL, t, game_phase_length(PHASE_WAVE_CLEAR),
+           UI_GREEN);
     break;
   }
   case PHASE_BOSS_WARNING:
-    banner("", "The Hive Queen approaches", t,
-           game_phase_length(PHASE_BOSS_WARNING), UI_RED);
+    banner("",
+           g->info.boss_kind == BOSS_DREADNOUGHT ? "The Dreadnought approaches"
+                                                 : "The Hive Queen approaches",
+           NULL, t, game_phase_length(PHASE_BOSS_WARNING), UI_RED);
     break;
   case PHASE_PLAYING:
   case PHASE_GAME_OVER:

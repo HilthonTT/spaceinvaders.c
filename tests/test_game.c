@@ -254,6 +254,17 @@ static void test_boss_fight(void) {
   EXPECT(fabsf(game.boss.x - x_before) < 2.0f);
   game.boss.hp += 10;
 
+  /* Once it has flown in, it is where game_boss_x_ahead says it will be,
+     bobbing and all. */
+  run(&game, IDLE, 3.5f);
+  EXPECT(game.boss.arrived);
+  float predicted = game_boss_x_ahead(&game, 5.0f);
+  for (int i = 0; i < frames(5.0f); i++) {
+    game.player.invulnerable = 1e6f;
+    game_update(&game, IDLE, DT);
+  }
+  EXPECT(fabsf(game.boss.x - predicted) < 2.0f);
+
   /* Shoot it down from wherever it is. */
   game.player.invulnerable = 1e6f;
   clear_bunkers(&game);
@@ -676,7 +687,7 @@ static void test_diver_crashes_into_ship(void) {
   int c = d % FORMATION_COLUMNS;
   Alien *a = &game.aliens[r][c];
   a->stage = DIVE_ATTACK;
-  a->fired = true;
+  a->shots = 1;
   a->x = game.player.x;
   a->y = (float)PLAYER_Y + 4.0f;
   a->vy = 100.0f;
@@ -687,6 +698,128 @@ static void test_diver_crashes_into_ship(void) {
   EXPECT_EQ(a->state, ALIEN_DYING);
   EXPECT_EQ(game.score, score);
   EXPECT_EQ(game.player.lives, START_LIVES - 1);
+}
+
+static void test_dreadnought_fight(void) {
+  int wave = 2 * BOSS_EVERY;
+  game_init(&game, 31, wave, DIFFICULTY_NORMAL);
+  EXPECT_EQ(game.phase, PHASE_BOSS_WARNING);
+  EXPECT_EQ(game.events[0].value, (int)BOSS_DREADNOUGHT);
+  run(&game, IDLE, game_phase_length(PHASE_BOSS_WARNING) + 0.1f);
+  EXPECT(game.boss.active);
+  EXPECT_EQ(game.boss.kind, BOSS_DREADNOUGHT);
+  EXPECT(game_boss_box(&game).w > 60.0f);
+
+  /* Flies in, then sweeps from side to side within the field, where
+     game_boss_x_ahead says it will be. */
+  game.player.invulnerable = 1e6f;
+  run(&game, IDLE, 4.0f);
+  float predicted = game_boss_x_ahead(&game, 6.0f);
+  float lo = 1e9f;
+  float hi = -1e9f;
+  for (int i = 0; i < frames(6.0f); i++) {
+    game.player.invulnerable = 1e6f;
+    game_update(&game, IDLE, DT);
+    lo = fminf(lo, game.boss.x);
+    hi = fmaxf(hi, game.boss.x);
+  }
+  EXPECT(fabsf(game.boss.x - predicted) < 2.0f);
+  EXPECT(hi - lo > 100.0f);
+  Box box = game_boss_box(&game);
+  EXPECT(box.x >= 0.0f && box.x + box.w <= (float)FIELD_WIDTH);
+
+  /* Its curtains leave one gap. */
+  memset(game.alien_bullets, 0, sizeof(game.alien_bullets));
+  game.boss.fan_timer = DT / 2.0f;
+  game.boss.burst_timer = 1e6f;
+  game_update(&game, IDLE, DT);
+  int curtain = 0;
+  for (int i = 0; i < ALIEN_BULLETS_MAX; i++) {
+    curtain += game.alien_bullets[i].active ? 1 : 0;
+  }
+  EXPECT(curtain >= 10 && curtain <= 14);
+
+  /* It can be beaten. */
+  clear_bunkers(&game);
+  bool killed = false;
+  for (int i = 0; i < 60 * 120 && !killed; i++) {
+    game.player.x = game_boss_x_ahead(&game, 0.4f);
+    game.player.invulnerable = 1e6f;
+    game_update(&game, (GameInput){0.0f, true}, DT);
+    killed = saw_event(&game, EVENT_BOSS_KILLED);
+  }
+  EXPECT(killed);
+  EXPECT_EQ(game.bosses_beaten, 1);
+}
+
+static void test_armoured_darts_from_wave_21(void) {
+  start_quiet(&game, 32, 21);
+  int armoured = 0;
+  for (int c = 0; c < FORMATION_COLUMNS; c++) {
+    const Alien *a = &game.aliens[0][c];
+    if (a->state == ALIEN_ALIVE && a->kind == ALIEN_DART) {
+      EXPECT_EQ(a->hp, 2);
+      EXPECT_EQ(a->hp_max, 2);
+      armoured++;
+    }
+  }
+  EXPECT(armoured > 0);
+  /* Not before. */
+  start_quiet(&game, 32, 19);
+  for (int c = 0; c < FORMATION_COLUMNS; c++) {
+    if (game.aliens[0][c].state == ALIEN_ALIVE &&
+        game.aliens[0][c].kind == ALIEN_DART) {
+      EXPECT_EQ(game.aliens[0][c].hp, 1);
+    }
+  }
+}
+
+static void test_brutes_dive_from_wave_11(void) {
+  game_init(&game, 33, 11, DIFFICULTY_NORMAL);
+  run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+  /* Leave only brutes. */
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      Alien *a = &game.aliens[r][c];
+      if (a->state == ALIEN_ALIVE && a->kind != ALIEN_BRUTE) {
+        a->state = ALIEN_EMPTY;
+        game.formation.alive--;
+      }
+    }
+  }
+  EXPECT(game.formation.alive > 1);
+  game.player.invulnerable = 1e6f;
+  game.formation.fire_timer = 1e6f;
+  game.formation.step_timer = 1e6f;
+  EXPECT(run_until(&game, IDLE, EVENT_ALIEN_DIVE, 30.0f));
+  int d = find_diver(&game);
+  EXPECT(d >= 0);
+  EXPECT_EQ(game.aliens[d / FORMATION_COLUMNS][d % FORMATION_COLUMNS].kind,
+            ALIEN_BRUTE);
+}
+
+static void test_divers_fire_twice_from_wave_21(void) {
+  for (int pass = 0; pass < 2; pass++) {
+    int wave = pass == 0 ? 19 : 21;
+    game_init(&game, 34, wave, DIFFICULTY_NORMAL);
+    run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
+    game.player.invulnerable = 1e6f;
+    game.formation.fire_timer = 1e6f;
+    game.formation.step_timer = 1e6f;
+    game.info.divers_max = 1;
+    game.player.x = 20.0f;
+    EXPECT(run_until(&game, IDLE, EVENT_ALIEN_DIVE, 30.0f));
+    int d = find_diver(&game);
+    int r = d / FORMATION_COLUMNS;
+    int c = d % FORMATION_COLUMNS;
+    while (game.aliens[r][c].state == ALIEN_DIVING &&
+           game.aliens[r][c].stage != DIVE_RETURN) {
+      game.player.invulnerable = 1e6f;
+      game.player.x = 20.0f;
+      game_update(&game, IDLE, DT);
+    }
+    EXPECT_EQ(game.aliens[r][c].shots, pass == 0 ? 1 : 2);
+  }
 }
 
 static void test_last_alien_is_announced(void) {
@@ -758,6 +891,10 @@ int main(void) {
   RUN_TEST(test_no_respawn_after_invasion);
   RUN_TEST(test_wave_clear_and_next_wave);
   RUN_TEST(test_boss_fight);
+  RUN_TEST(test_dreadnought_fight);
+  RUN_TEST(test_armoured_darts_from_wave_21);
+  RUN_TEST(test_brutes_dive_from_wave_11);
+  RUN_TEST(test_divers_fire_twice_from_wave_21);
   RUN_TEST(test_powerups);
   RUN_TEST(test_extra_life_from_score);
   RUN_TEST(test_bullets_clash);

@@ -36,9 +36,64 @@ static const char *const LAYOUTS[][FORMATION_ROWS] = {
         ".C.C.C.C.C.",
         "CCCCCCCCCCC",
     },
+    /* From wave 11: a diamond, its brutes in the middle. */
+    {
+        "....AAA....",
+        "..BBAAABB..",
+        "BBBCCCCCBBB",
+        "..BBCCCBB..",
+        "....CCC....",
+    },
+    /* From wave 11: two wings closing in, with nothing in the middle to
+       hide behind. */
+    {
+        "AAA.....AAA",
+        "BBBB...BBBB",
+        "CCBBB.BBBCC",
+        "CCCB...BCCC",
+        "CCC.....CCC",
+    },
 };
 
-enum { LAYOUT_COUNT = (int)(sizeof(LAYOUTS) / sizeof(LAYOUTS[0])) };
+enum {
+  LAYOUT_COUNT = (int)(sizeof(LAYOUTS) / sizeof(LAYOUTS[0])),
+  /* The layouts of the first ten waves. */
+  EARLY_LAYOUTS = 4,
+  /* Waves to a tier: the difficulty levels off after the first, and each
+     later one brings something new. */
+  TIER_WAVES = 10,
+};
+
+const char *waves_news(int wave, Difficulty difficulty) {
+  if (wave < 2) {
+    return NULL;
+  }
+  WaveInfo now = waves_get(wave, difficulty);
+  WaveInfo before = waves_get(wave - 1, difficulty);
+  if (now.boss) {
+    return NULL;
+  }
+  int tier = (wave - 1) / TIER_WAVES;
+  if (tier >= 3 && (wave - 1) % TIER_WAVES == 0) {
+    return tier - 2 <= 4 ? "New: the hive marches and fires faster" : NULL;
+  }
+  if (now.dart_hp > before.dart_hp || now.dive_shots > before.dive_shots) {
+    return "New: armoured darts, and divers fire twice";
+  }
+  if (now.brutes_dive && !before.brutes_dive) {
+    return "New: brutes dive too, and two new formations";
+  }
+  if (now.crab_spread > 0.0f && before.crab_spread <= 0.0f) {
+    return "New: crabs fire three-way spreads";
+  }
+  if (now.brute_hp > before.brute_hp) {
+    return "New: brutes on the front row are armoured";
+  }
+  if (now.dive_interval > 0.0f && before.dive_interval <= 0.0f) {
+    return "New: aliens break formation and dive";
+  }
+  return NULL;
+}
 
 int waves_layout_count(void) {
   return LAYOUT_COUNT;
@@ -65,6 +120,10 @@ const char *waves_difficulty_name(Difficulty difficulty) {
   return "Normal";
 }
 
+const char *waves_boss_name(BossKind kind) {
+  return kind == BOSS_DREADNOUGHT ? "Dreadnought" : "Hive Queen";
+}
+
 WaveInfo waves_get(int wave, Difficulty difficulty) {
   if (wave < 1) {
     wave = 1;
@@ -74,10 +133,14 @@ WaveInfo waves_get(int wave, Difficulty difficulty) {
   int level = wave - 1;
   int capped = level < 10 ? level : 10;
   int bosses_before = level / BOSS_EVERY;
+  int tier = level / TIER_WAVES;
+  int layouts = tier >= 1 ? LAYOUT_COUNT : EARLY_LAYOUTS;
 
   WaveInfo info = {
       .boss = wave % BOSS_EVERY == 0,
-      .layout = (level - bosses_before) % LAYOUT_COUNT,
+      .boss_kind =
+          (wave / BOSS_EVERY + 1) % 2 == 0 ? BOSS_QUEEN : BOSS_DREADNOUGHT,
+      .layout = (level - bosses_before) % layouts,
       .start_y = 40.0f + (float)(level % BOSS_EVERY) * 6.0f,
       .step_interval = fmaxf(0.55f - 0.035f * (float)capped, 0.2f),
       .fire_interval = fmaxf(1.1f - 0.07f * (float)capped, 0.4f),
@@ -89,7 +152,20 @@ WaveInfo waves_get(int wave, Difficulty difficulty) {
       .brute_hp = wave >= 3 ? 2 : 1,
       .crab_spread =
           wave >= 4 ? fminf(0.1f + 0.03f * (float)capped, 0.3f) : 0.0f,
+      .brutes_dive = tier >= 1,
+      .dart_hp = tier >= 2 ? 2 : 1,
+      .dive_shots = tier >= 2 ? 2 : 1,
   };
+
+  /* From wave 31 the hive speeds up again every ten waves, up to a
+     point. */
+  if (tier >= 3) {
+    int faster = tier - 2 < 4 ? tier - 2 : 4;
+    float f = powf(0.92f, (float)faster);
+    info.step_interval *= f;
+    info.fire_interval *= f;
+    info.bullets_max += faster;
+  }
 
   switch (difficulty) {
   case DIFFICULTY_EASY:

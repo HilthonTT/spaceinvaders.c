@@ -5,6 +5,49 @@
 #include <math.h>
 #include <rlgl.h>
 
+static const Settings *settings_in_use = NULL;
+
+void ui_use_settings(const Settings *settings) {
+  settings_in_use = settings;
+}
+
+const Settings *ui_settings(void) {
+  static Settings defaults;
+  static bool made = false;
+  if (settings_in_use != NULL) {
+    return settings_in_use;
+  }
+  if (!made) {
+    defaults = settings_default();
+    made = true;
+  }
+  return &defaults;
+}
+
+const UiPalette *ui_palette(void) {
+  static const UiPalette NORMAL = {
+      .green = {120, 232, 110, 255},
+      .red = {255, 112, 100, 255},
+      .bar_green = {110, 190, 76, 255},
+      .bar_red = {226, 102, 91, 255},
+      .cracked = {255, 150, 130, 255},
+  };
+  /* From the Okabe-Ito palette, which stays apart for the common kinds of
+     colour blindness: sky blue for green, orange for red. */
+  static const UiPalette COLOUR_BLIND = {
+      .green = {110, 190, 245, 255},
+      .red = {245, 150, 40, 255},
+      .bar_green = {86, 180, 233, 255},
+      .bar_red = {230, 140, 20, 255},
+      .cracked = {255, 200, 80, 255},
+  };
+  return ui_settings()->colour_blind ? &COLOUR_BLIND : &NORMAL;
+}
+
+bool ui_blink(float time, float hz) {
+  return ui_settings()->reduce_flashing || fmodf(time * hz, 1.0f) < 0.5f;
+}
+
 /* The pixel font's own size; text is drawn at whole multiples of it. */
 static const float FONT_PIXELS = 10.0f;
 

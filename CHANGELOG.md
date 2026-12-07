@@ -5,6 +5,77 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 
 ## [Unreleased]
 
+### Added
+
+- Play in the browser: `make web` builds the game with Emscripten, and the
+  website serves it at `/play/`. Settings, high scores and stats are kept
+  in the browser's storage.
+- Play on a phone or tablet: the game fills the screen and stays sharp,
+  menus take taps, and touch buttons to move, fire and pause show during a
+  wave. Held upright, the playfield moves above the buttons. High score
+  initials can be picked by tapping or clicking the arrows.
+- A score multiplier: every eight hits in a row raise it, up to x4, and a
+  miss or a lost ship resets it. A spread volley only breaks it if none of
+  its shots hit. The HUD shows the multiplier and the run, and the game
+  over summary and stats keep the best combo.
+- Grazes: an alien bullet that passes close by without hitting scores
+  points.
+- Aliens shot close to the bunkers are worth double.
+- Graded wave bonuses: on top of the clear bonus, extra for losing no
+  ships, for a quick clear and for good accuracy, listed as the wave ends.
+- Diving aliens: from wave 2, darts and crabs break formation, loop out and
+  swoop at the ship, firing once on the way, then come back in from the
+  top. Shot while diving they are worth double; one that rams the ship
+  costs a life.
+- Armoured brutes on the front row from wave 3 (wave 6 on easy), which
+  take two hits and glow red once cracked, and crabs that sometimes fire a
+  three-way spread from wave 4.
+- A warning when one alien is left, which then dives twice as often.
+- A short freeze on big hits: the last alien of a wave, a mothership, the
+  Hive Queen and the ship.
+- A daily run on the main menu: the same seed for everyone on the same day,
+  at normal difficulty, with the day's best score kept and shown.
+- A second boss, the Dreadnought, which takes turns with the Hive Queen
+  every fifth wave: a giant mothership that sweeps from side to side
+  bombing as it goes, drops curtains of shots with one gap in them, and
+  once half beaten fires aimed pairs from both ends.
+- Boss music, synthesized by the game, that plays while a boss is on
+  screen, holds while paused and fades as the boss goes up.
+- Something new every ten waves once the difficulty levels off: from wave
+  11 the diamond and pincer formations and brutes that dive too, from wave
+  21 armoured darts on the top row and divers that fire twice, and from
+  wave 31 a faster hive every ten waves. The wave banner announces what is
+  new, including the dives, armour and crab spreads of the early waves.
+- An accessibility screen in the settings with screen shake, reduce
+  flashing (no white flashes, steady warnings and blinking text), a
+  colour-blind mode (blue and orange for green and red), outlined enemy
+  shots, and the size of the touch buttons and which side fire is on.
+
+### Changed
+
+- Screen shake has moved to the accessibility screen.
+- The game rules are split into game.c and a file for each part of the
+  playfield, and the menus into a file for each screen.
+- The March beat setting is now Beat & music, as it sets the boss music
+  too.
+- The stats count bosses beaten rather than Hive Queens.
+
+### Fixed
+
+- Once the formation had landed, a shot still in the air could score an
+  extra ship, which then respawned under the aliens instead of the game
+  ending.
+- On a touch screen, a finger still held on the fire side as the game
+  ended could press a game over button as it lifted.
+- The seed for a new game, taken from the clock, was undefined once the
+  game had been open for about 71 minutes.
+- Asking for a binding's key names into an empty buffer wrote past it.
+- The Hive Queen stalled for a moment whenever her bob lifted her above
+  where she flies in to, so her weave stuttered and the autopilot aimed
+  wrong.
+
+## [1.0.0] - 2026-12-01
+
 The first version.
 
 ### Added
@@ -28,40 +99,12 @@ The first version.
 - A release workflow that publishes Windows, Linux and macOS builds with
   checksums and build provenance when a version is tagged.
 - The version, from the git tag, on the main menu and with `--version`.
-- Play in the browser: `make web` builds the game with Emscripten, and the
-  website serves it at `/play/`. Settings, high scores and stats are kept
-  in the browser's storage.
-- Play on a phone or tablet: the game fills the screen and stays sharp,
-  menus take taps, and touch buttons to move, fire and pause show during a
-  wave. Held upright, the playfield moves above the buttons. High score
-  initials can be picked by tapping or clicking the arrows.
 - Easy, normal and hard difficulties, set in the settings: easy gives four
   ships, slower marching and less fire, hard two ships and the opposite.
   High scores record the difficulty and the table tags easy and hard ones.
 - Lasting stats on a second page of the high scores screen: games played,
   best wave, total score, aliens, motherships and Hive Queens destroyed,
   hits and shots, and time played, saved in `stats.txt`.
-- A score multiplier: every eight hits in a row raise it, up to x4, and a
-  miss or a lost ship resets it. A spread volley only breaks it if none of
-  its shots hit. The HUD shows the multiplier and the run, and the game
-  over summary and stats keep the best combo.
-- Grazes: an alien bullet that passes close by without hitting scores
-  points.
-- Aliens shot close to the bunkers are worth double.
-- Graded wave bonuses: on top of the clear bonus, extra for losing no
-  ships, for a quick clear and for good accuracy, listed as the wave ends.
-- Diving aliens: from wave 2, darts and crabs break formation, loop out and
-  swoop at the ship, firing once on the way, then come back in from the
-  top. Shot while diving they are worth double; one that rams the ship
-  costs a life.
-- Armoured brutes on the front row from wave 3 (wave 6 on easy), which
-  take two hits and glow red once cracked, and crabs that sometimes fire a
-  three-way spread from wave 4.
-- A warning when one alien is left, which then dives twice as often.
-- A short freeze on big hits: the last alien of a wave, a mothership, the
-  Hive Queen and the ship.
-- A daily run on the main menu: the same seed for everyone on the same day,
-  at normal difficulty, with the day's best score kept and shown.
 
 ### Changed
 
@@ -77,4 +120,5 @@ The first version.
 - Recordings with a selected button came out slightly different each
   time, since its pointers moved with the wall clock.
 
-[Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/commits/main
+[Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/HilthonTT/spaceinvaders.c/releases/tag/v1.0.0

@@ -1,4 +1,5 @@
-# The warning and the fight with the Hive Queen on wave 5.
+# The warning and the fight with the Hive Queen on wave 5, then the
+# Dreadnought on wave 10.
 # Run by make media; the args line gives the game's arguments.
 # args:
 size 768 480
@@ -11,3 +12,9 @@ power rapid
 power shield
 wait 330
 end
+size 1152 720
+play 10
+autoplay on
+wait 330
+shot docs/dreadnought.png
+wait 1

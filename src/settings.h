@@ -18,6 +18,14 @@ typedef enum {
   BIND_COUNT,
 } Binding;
 
+/* How big the touch buttons are drawn. */
+typedef enum {
+  TOUCH_SIZE_SMALL,
+  TOUCH_SIZE_MEDIUM,
+  TOUCH_SIZE_LARGE,
+  TOUCH_SIZE_COUNT,
+} TouchSize;
+
 enum {
   SETTINGS_VOLUME_MAX = 10,
   /* Keys per binding; 0 is an empty slot. */
@@ -30,9 +38,20 @@ typedef int KeyBindings[BIND_COUNT][SETTINGS_KEYS];
 typedef struct {
   /* 0 to SETTINGS_VOLUME_MAX. */
   int sfx_volume;
-  /* The four-note beat the formation marches to. */
+  /* The four-note beat the formation marches to, and the boss music. */
   int beat_volume;
   bool screen_shake;
+  /* No white flashes over the screen or the boss, and steady warnings
+     instead of blinking ones. */
+  bool reduce_flashing;
+  /* Blue and orange in place of green and red, for colour-blind
+     players. */
+  bool colour_blind;
+  /* A bright ring around every enemy shot. */
+  bool outline_shots;
+  TouchSize touch_size;
+  /* The fire button on the left and the move buttons on the right. */
+  bool touch_left_handed;
   /* Draws faint scanlines over the screen, like an arcade monitor. */
   bool scanlines;
   bool fullscreen;
@@ -42,6 +61,9 @@ typedef struct {
 } Settings;
 
 Settings settings_default(void);
+
+/* "Small", "Medium" or "Large". */
+const char *settings_touch_size_name(TouchSize size);
 
 /* The binding's name in the settings file, such as "fire". */
 const char *settings_binding_id(Binding binding);

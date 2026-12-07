@@ -95,12 +95,14 @@ typedef struct {
   /* Seconds into the spawn or death animation. Negative while waiting to
      spawn. */
   float timer;
-  /* Shots left to take: 2 for an armoured brute. */
+  /* Shots left to take, and to take at the start: 2 for an armoured
+     brute or dart. */
   int hp;
+  int hp_max;
   /* Seconds left of the flash after a hit that did not kill. */
   float flash;
   /* While diving: the centre, the velocity, where the loop started,
-     seconds into the stage, and whether it has fired. */
+     seconds into the stage, and the shots it has fired. */
   float x;
   float y;
   float vx;
@@ -109,7 +111,7 @@ typedef struct {
   float start_y;
   float dive_time;
   DiveStage stage;
-  bool fired;
+  int shots;
 } Alien;
 
 typedef struct {
@@ -208,16 +210,23 @@ typedef struct {
 
 typedef struct {
   bool active;
+  /* Whether it has flown in and started its attack. */
+  bool arrived;
+  BossKind kind;
   /* Centre. */
   float x;
   float y;
   float t;
-  /* How far through its side to side weave, in radians. */
+  /* The Hive Queen: how far through its side to side weave, in radians.
+     The Dreadnought: 1 sweeping right, -1 left. */
   float phase;
   int hp;
   int hp_max;
+  /* Seconds to each attack. The Hive Queen's aimed bursts and fans; the
+     Dreadnought's bombs, curtains and, once hurt, aimed pairs. */
   float burst_timer;
   float fan_timer;
+  float pair_timer;
   /* Seconds left of the white flash after a hit. */
   float flash;
   /* Seconds into the death sequence; 0 while fighting. */
@@ -271,6 +280,7 @@ typedef enum {
   EVENT_WAVE_START,
   /* value: the bonus scored. */
   EVENT_WAVE_CLEAR,
+  /* value: the boss kind. */
   EVENT_BOSS_WARNING,
   EVENT_BOSS_HIT,
   EVENT_BOSS_KILLED,

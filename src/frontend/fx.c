@@ -257,8 +257,9 @@ void fx_update(Fx *fx, const Game *g, float dt) {
     fx->boom_timer -= dt;
     if (fx->boom_timer <= 0.0f) {
       fx->boom_timer = 0.09f;
-      float x = g->boss.x + rng_range(&fx->rng, -26.0f, 26.0f);
-      float y = g->boss.y + rng_range(&fx->rng, -18.0f, 18.0f);
+      Box box = game_boss_box(g);
+      float x = rng_range(&fx->rng, box.x, box.x + box.w);
+      float y = rng_range(&fx->rng, box.y, box.y + box.h);
       burst(fx, x, y, 18, 70.0f, 0.6f, P8_ORANGE, P8_YELLOW);
       burst(fx, x, y, 6, 30.0f, 0.8f, P8_GREEN, P8_WHITE_HOT);
       if (fx->shake_on) {
@@ -333,7 +334,7 @@ void fx_draw_ui(const Fx *fx) {
     ui_text_centered(p->text, p->x * UI_SCALE_F, y - 12.0f, 22.0f, c);
   }
 
-  if (fx->flash > 0.0f) {
+  if (fx->flash > 0.0f && !ui_settings()->reduce_flashing) {
     DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT,
                   (Color){255, 255, 255, (unsigned char)(fx->flash * 110.0f)});
   }
