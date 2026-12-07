@@ -187,7 +187,8 @@ static void draw_menu(App *a) {
 /* Whether the screen is a settings screen opened from the pause menu, which
    shows the paused game behind it instead of the demo. */
 static bool over_paused_game(const App *a) {
-  return (a->screen == SCREEN_SETTINGS || a->screen == SCREEN_CONTROLS) &&
+  return (a->screen == SCREEN_SETTINGS || a->screen == SCREEN_CONTROLS ||
+          a->screen == SCREEN_ACCESS) &&
          a->settings_from == SCREEN_PLAY;
 }
 
@@ -212,6 +213,9 @@ void menus_update(App *a) {
     break;
   case SCREEN_CONTROLS:
     controls_update(a);
+    break;
+  case SCREEN_ACCESS:
+    access_update(a);
     break;
   case SCREEN_PLAY:
     break;
@@ -251,6 +255,12 @@ void menus_draw_ui(App *a) {
       DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, MENUS_DIM);
     }
     controls_draw(a);
+    break;
+  case SCREEN_ACCESS:
+    if (a->settings_from != SCREEN_PLAY) {
+      DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT, MENUS_DIM);
+    }
+    access_draw(a);
     break;
   case SCREEN_PLAY:
     break;

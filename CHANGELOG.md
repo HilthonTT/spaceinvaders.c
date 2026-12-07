@@ -35,9 +35,14 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
   Hive Queen and the ship.
 - A daily run on the main menu: the same seed for everyone on the same day,
   at normal difficulty, with the day's best score kept and shown.
+- An accessibility screen in the settings with screen shake, reduce
+  flashing (no white flashes, steady warnings and blinking text), a
+  colour-blind mode (blue and orange for green and red), outlined enemy
+  shots, and the size of the touch buttons and which side fire is on.
 
 ### Changed
 
+- Screen shake has moved to the accessibility screen.
 - The game rules are split into game.c and a file for each part of the
   playfield, and the menus into a file for each screen.
 

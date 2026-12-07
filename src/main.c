@@ -115,7 +115,7 @@ static void make_data_dir(void) {
 }
 
 void app_save_settings(App *a) {
-  char text[512];
+  char text[1024];
   if (a->settings_path[0] == '\0') {
     return;
   }
@@ -475,7 +475,7 @@ static bool parse_args(int argc, char **argv, Options *o) {
 
 #ifdef SPACEINVADERS_CAPTURE
 /* Commands for capture scripts that need the game:
-     screen menu|scores|help|settings|controls  switch screen
+     screen menu|scores|help|settings|controls|access  switch screen
      play WAVE                          start a game at a wave
      autoplay on|off                    let the computer play
      score N                            set the score
@@ -483,6 +483,7 @@ static bool parse_args(int argc, char **argv, Options *o) {
      power rapid|spread|shield|life     give the player a power-up
      overlay pause|none                 open or close the pause menu
      kill                               destroy every alien
+     touch                              show the touch controls
      gameover                           end the game now
      newscore NAME SCORE WAVE           add a high score and highlight it
      stats GAMES BEST SCORE ALIENS UFOS BOSSES SHOTS HITS SECONDS
@@ -493,6 +494,7 @@ static bool capture_command(const char *command, const char *args) {
                  : strcmp(args, "help") == 0     ? SCREEN_HELP
                  : strcmp(args, "settings") == 0 ? SCREEN_SETTINGS
                  : strcmp(args, "controls") == 0 ? SCREEN_CONTROLS
+                 : strcmp(args, "access") == 0   ? SCREEN_ACCESS
                                                  : SCREEN_MENU;
     app.settings_from = SCREEN_MENU;
     return true;
@@ -534,6 +536,10 @@ static bool capture_command(const char *command, const char *args) {
   }
   if (strcmp(command, "kill") == 0) {
     game_kill_all_aliens(&app.game);
+    return true;
+  }
+  if (strcmp(command, "touch") == 0) {
+    input_assume_touch();
     return true;
   }
   if (strcmp(command, "gameover") == 0) {
@@ -614,6 +620,7 @@ int main(int argc, char **argv) {
 #endif
 
   input_use_settings(&app.settings);
+  ui_use_settings(&app.settings);
   app.canvas = LoadRenderTexture(VIEW_WIDTH, VIEW_HEIGHT);
   SetTextureFilter(app.canvas.texture, TEXTURE_FILTER_POINT);
   assets_load(&app.assets);
@@ -654,7 +661,8 @@ int main(int argc, char **argv) {
   /* A game left by closing the window still counts. */
   bool in_game =
       app.screen == SCREEN_PLAY ||
-      ((app.screen == SCREEN_SETTINGS || app.screen == SCREEN_CONTROLS) &&
+      ((app.screen == SCREEN_SETTINGS || app.screen == SCREEN_CONTROLS ||
+        app.screen == SCREEN_ACCESS) &&
        app.settings_from == SCREEN_PLAY);
   if (in_game) {
     play_leave(&app);

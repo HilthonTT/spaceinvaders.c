@@ -39,6 +39,8 @@ typedef enum {
   SCREEN_SETTINGS,
   /* The key bindings, opened from the settings. */
   SCREEN_CONTROLS,
+  /* Comfort and touch options, opened from the settings. */
+  SCREEN_ACCESS,
 } Screen;
 
 typedef enum {
@@ -97,6 +99,7 @@ typedef struct {
   /* The highlighted item on each menu screen. */
   int menu_cursor;
   int settings_cursor;
+  int access_cursor;
   /* The high scores screen: 0 the top ten, 1 the lasting stats. */
   int scores_page;
   /* The controls screen: the row, the key slot on it, and whether it is

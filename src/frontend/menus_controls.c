@@ -189,10 +189,9 @@ void controls_draw(App *a) {
         DrawRectangleLinesEx(k, 3.0f, waiting ? UI_ACCENT : UI_INK);
       }
       int key = a->settings.keys[row][slot];
-      const char *name =
-          waiting    ? (fmodf(a->time * 3.0f, 2.0f) < 1.0f ? "Press" : "")
-          : key != 0 ? input_key_name(key)
-                     : "-";
+      const char *name = waiting    ? (ui_blink(a->time, 1.5f) ? "Press" : "")
+                         : key != 0 ? input_key_name(key)
+                                    : "-";
       ui_text_centered(name, k.x + k.width / 2, k.y + 13.0f, 20,
                        waiting    ? UI_ACCENT
                        : key != 0 ? UI_INK

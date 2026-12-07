@@ -333,7 +333,7 @@ void fx_draw_ui(const Fx *fx) {
     ui_text_centered(p->text, p->x * UI_SCALE_F, y - 12.0f, 22.0f, c);
   }
 
-  if (fx->flash > 0.0f) {
+  if (fx->flash > 0.0f && !ui_settings()->reduce_flashing) {
     DrawRectangle(0, 0, UI_WIDTH, UI_HEIGHT,
                   (Color){255, 255, 255, (unsigned char)(fx->flash * 110.0f)});
   }

@@ -17,7 +17,8 @@
 - Three difficulties. Easy gives you four ships and slower, sparser fire; hard gives you two and a faster, angrier hive.
 - A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, Hive Queens, accuracy and time played.
 - Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
-- Settings for difficulty, sound and march beat volume, screen shake, scanlines and fullscreen, and keys you can rebind.
+- Settings for difficulty, sound and march beat volume, scanlines and fullscreen, and keys you can rebind.
+- Accessibility settings: screen shake, reduced flashing, a colour-blind palette, outlined enemy shots, and the size and side of the touch buttons.
 - All the art and sound are built into the program, so it is a single file to run.
 
 | The Hive Queen                          | Wave 3                                 |
@@ -40,9 +41,13 @@
 | ------------------------------ | ---------------------------- |
 | ![Controls](docs/controls.png) | ![Your stats](docs/stats.png) |
 
+| Accessibility                            |
+| ---------------------------------------- |
+| ![Accessibility](docs/accessibility.png) |
+
 ## Download
 
-[Play it in your browser](https://hilthontt.github.io/spaceinvaders.c/play/), nothing to install, on a computer or a phone. On a touch screen, buttons appear once a wave starts: hold the left side to move, the right side to fire, and tap the top corner to pause; turn a phone sideways for the biggest view. Your settings, high scores and stats are kept in the browser.
+[Play it in your browser](https://hilthontt.github.io/spaceinvaders.c/play/), nothing to install, on a computer or a phone. On a touch screen, buttons appear once a wave starts: hold the left side to move, the right side to fire, and tap the top corner to pause (**Settings > Accessibility** makes the buttons bigger or smaller, or swaps the sides for left-handed play); turn a phone sideways for the biggest view. Your settings, high scores and stats are kept in the browser.
 
 Each [release](https://github.com/HilthonTT/spaceinvaders.c/releases/latest) has builds for Windows (x86_64), Linux (x86_64) and macOS (Apple Silicon). Unpack one and run `spaceinvaders` (`spaceinvaders.exe` on Windows); nothing to install. The builds aren't code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time. Each release lists SHA-256 checksums and build provenance you can check with `gh attestation verify`.
 
@@ -118,6 +123,8 @@ Power-ups fall from shot aliens now and then, and always from the mothership:
 Easy and hard scores are tagged in the high score table, so the table stays fair. Turn the high scores screen with left and right to see **your stats**, totalled over every game: a game counts when it ends or when you leave it, and only games started at wave 1 count towards the best wave.
 
 The march beat volume sets the four-note beat the formation marches to; the game has no other music.
+
+**Settings > Accessibility** has the rest: screen shake; reduce flashing, which drops the white flashes over the screen and the boss and keeps warnings and blinking text steady; a colour-blind mode, which uses blue and orange where the game uses green and red; outlined enemy shots, which puts a bright frame round every shot fired at you; and the size of the touch buttons and which side the fire button is on.
 
 Settings, key bindings included, high scores and stats are saved in `~/.local/share/spaceinvaders` on Linux (or `$XDG_DATA_HOME/spaceinvaders`), `~/Library/Application Support/spaceinvaders` on macOS, and `%APPDATA%\spaceinvaders` on Windows. In the browser they are kept in the browser's storage for the site.
 

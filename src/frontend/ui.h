@@ -24,8 +24,9 @@
 #define UI_SHADOW ((Color){10, 12, 30, 220})
 #define UI_ACCENT ((Color){255, 214, 92, 255})
 #define UI_CYAN ((Color){110, 214, 255, 255})
-#define UI_GREEN ((Color){120, 232, 110, 255})
-#define UI_RED ((Color){255, 112, 100, 255})
+/* Green and red, or blue and orange in colour-blind mode. */
+#define UI_GREEN (ui_palette()->green)
+#define UI_RED (ui_palette()->red)
 /* Text on the dark panels. */
 #define UI_INK ((Color){236, 240, 250, 255})
 #define UI_INK_DIM ((Color){140, 162, 190, 255})
@@ -33,10 +34,34 @@
 #define UI_BUTTON_INK ((Color){34, 38, 58, 255})
 
 /* Fill colours for ui_bar, from the UI pack's palette. */
-#define UI_BAR_RED ((Color){226, 102, 91, 255})
+#define UI_BAR_RED (ui_palette()->bar_red)
 #define UI_BAR_BLUE ((Color){86, 168, 236, 255})
-#define UI_BAR_GREEN ((Color){110, 190, 76, 255})
+#define UI_BAR_GREEN (ui_palette()->bar_green)
 #define UI_BAR_YELLOW ((Color){242, 190, 60, 255})
+
+/* The colours that colour-blind mode changes. */
+typedef struct {
+  Color green;
+  Color red;
+  Color bar_green;
+  Color bar_red;
+  /* An armoured alien with its armour cracked. */
+  Color cracked;
+} UiPalette;
+
+/* The settings that change how things are drawn: colour-blind mode,
+   reduced flashing and outlined shots. The pointer is kept, so later
+   changes apply at once; NULL draws with the defaults. */
+void ui_use_settings(const Settings *settings);
+
+/* The settings in use, or the defaults. */
+const Settings *ui_settings(void);
+
+const UiPalette *ui_palette(void);
+
+/* Whether a blink at hz times a second is lit at time: always, with
+   reduced flashing. */
+bool ui_blink(float time, float hz);
 
 typedef enum {
   PROMPT_MOVE,

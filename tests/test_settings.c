@@ -11,8 +11,13 @@ static void test_round_trip(void) {
   s.scanlines = false;
   s.fullscreen = true;
   s.difficulty = DIFFICULTY_HARD;
+  s.reduce_flashing = true;
+  s.colour_blind = true;
+  s.outline_shots = true;
+  s.touch_size = TOUCH_SIZE_LARGE;
+  s.touch_left_handed = true;
 
-  char text[256];
+  char text[1024];
   EXPECT(settings_format(&s, text, sizeof(text)));
   Settings back = settings_parse(text);
   EXPECT_EQ(back.sfx_volume, 3);
@@ -21,6 +26,29 @@ static void test_round_trip(void) {
   EXPECT(!back.scanlines);
   EXPECT(back.fullscreen);
   EXPECT_EQ(back.difficulty, DIFFICULTY_HARD);
+  EXPECT(back.reduce_flashing);
+  EXPECT(back.colour_blind);
+  EXPECT(back.outline_shots);
+  EXPECT_EQ(back.touch_size, TOUCH_SIZE_LARGE);
+  EXPECT(back.touch_left_handed);
+}
+
+static void test_accessibility_defaults(void) {
+  Settings d = settings_default();
+  EXPECT(d.screen_shake);
+  EXPECT(!d.reduce_flashing);
+  EXPECT(!d.colour_blind);
+  EXPECT(!d.outline_shots);
+  EXPECT_EQ(d.touch_size, TOUCH_SIZE_MEDIUM);
+  EXPECT(!d.touch_left_handed);
+  /* Files from before these settings keep the defaults. */
+  Settings old = settings_parse("sfx_volume = 4\n");
+  EXPECT_EQ(old.touch_size, TOUCH_SIZE_MEDIUM);
+  EXPECT(!old.reduce_flashing);
+  Settings bad = settings_parse("touch_size = huge\ncolour_blind = sort of\n");
+  EXPECT_EQ(bad.touch_size, TOUCH_SIZE_MEDIUM);
+  EXPECT(!bad.colour_blind);
+  EXPECT(strcmp(settings_touch_size_name(TOUCH_SIZE_SMALL), "Small") == 0);
 }
 
 static void test_bad_values_keep_defaults(void) {
@@ -54,7 +82,7 @@ static void test_keys_round_trip(void) {
   settings_bind(&s, BIND_PAUSE, 3, 81);
   settings_bind(&s, BIND_LEFT, 1, 0);
 
-  char text[512];
+  char text[1024];
   EXPECT(settings_format(&s, text, sizeof(text)));
   Settings back = settings_parse(text);
   EXPECT(memcmp(back.keys, s.keys, sizeof(KeyBindings)) == 0);
@@ -98,6 +126,7 @@ static void test_small_buffer(void) {
 
 int main(void) {
   RUN_TEST(test_round_trip);
+  RUN_TEST(test_accessibility_defaults);
   RUN_TEST(test_bad_values_keep_defaults);
   RUN_TEST(test_spaces_and_crlf);
   RUN_TEST(test_old_music_volume_name);

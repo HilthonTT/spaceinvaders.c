@@ -700,7 +700,7 @@ static void draw_game_over(App *a) {
   if (a->new_rank >= 0) {
     char rank[48];
     snprintf(rank, sizeof(rank), "High score #%d", a->new_rank + 1);
-    bool on = fmodf(a->time * 3.0f, 2.0f) < 1.0f;
+    bool on = ui_blink(a->time, 1.5f);
     ui_text_centered(rank, UI_WIDTH_F / 2.0f, panel.y + 96.0f, 30,
                      on ? UI_ACCENT : UI_RED);
   }

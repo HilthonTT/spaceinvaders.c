@@ -125,14 +125,23 @@ void input_set_touch_scale(float scale) {
 
 /* The size the controls are built from: a share of the window's shorter
    side, so they suit a thumb on a phone held either way, within limits in
-   page pixels so they stay a thumb's size on a tablet. */
+   page pixels so they stay a thumb's size on a tablet. The setting scales
+   it. */
 static float touch_unit(int w, int h) {
+  static const float SIZES[TOUCH_SIZE_COUNT] = {0.8f, 1.0f, 1.25f};
+  TouchSize size = settings != NULL ? settings->touch_size : TOUCH_SIZE_MEDIUM;
+  float factor = size >= 0 && size < TOUCH_SIZE_COUNT ? SIZES[size] : SIZES[1];
   float side = (float)(w < h ? w : h) / touch_scale;
-  return fminf(fmaxf(side * 0.09f, 28.0f), 56.0f) * touch_scale;
+  return fminf(fmaxf(side * 0.09f, 28.0f), 56.0f) * factor * touch_scale;
 }
 
-void input_touch_place(TouchControl control, int w, int h, Vector2 *centre,
-                       float *radius) {
+static bool left_handed(void) {
+  return settings != NULL && settings->touch_left_handed;
+}
+
+/* Where control goes for a right-handed player. */
+static void place_right_handed(TouchControl control, int w, int h,
+                               Vector2 *centre, float *radius) {
   float u = touch_unit(w, h);
   float margin = u * 0.7f;
   float move = u * 1.25f;
@@ -163,6 +172,23 @@ void input_touch_place(TouchControl control, int w, int h, Vector2 *centre,
   }
 }
 
+void input_touch_place(TouchControl control, int w, int h, Vector2 *centre,
+                       float *radius) {
+  /* Left handed, the move and fire buttons swap sides. The two move
+     buttons swap places too, so the left one stays on the left. */
+  bool swap = left_handed() && control != TOUCH_PAUSE;
+  TouchControl mirror = control;
+  if (swap && control == TOUCH_LEFT) {
+    mirror = TOUCH_RIGHT;
+  } else if (swap && control == TOUCH_RIGHT) {
+    mirror = TOUCH_LEFT;
+  }
+  place_right_handed(mirror, w, h, centre, radius);
+  if (swap) {
+    centre->x = (float)w - centre->x;
+  }
+}
+
 float input_touch_band(int w, int h) {
   Vector2 centre;
   float radius;
@@ -178,8 +204,8 @@ static bool in_circle(Vector2 p, Vector2 centre, float radius) {
 
 /* A finger anywhere on the left half of the window moves, toward the
    nearer of the two buttons, so a thumb can slide between them; anywhere
-   on the right half fires. Big targets matter more than tidy ones when
-   the eyes are on the aliens. */
+   on the right half fires. Left handed, the halves swap. Big targets matter
+   more than tidy ones when the eyes are on the aliens. */
 static void update_touch(void) {
   for (int i = 0; i < TOUCH_COUNT; i++) {
     touch_before[i] = touch_now[i];
@@ -210,7 +236,7 @@ static void update_touch(void) {
                           : GetMousePosition();
     if (in_circle(p, pause, pause_radius * 1.4f)) {
       touch_now[TOUCH_PAUSE] = true;
-    } else if (p.x < (float)w / 2.0f) {
+    } else if ((p.x < (float)w / 2.0f) != left_handed()) {
       touch_now[p.x < split ? TOUCH_LEFT : TOUCH_RIGHT] = true;
     } else {
       touch_now[TOUCH_FIRE] = true;

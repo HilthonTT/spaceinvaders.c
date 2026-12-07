@@ -122,7 +122,7 @@ void scores_draw(App *a) {
     float row = y + 36.0f + (float)i * 45.0f;
     Rectangle band = {p.x + 27.0f, row - 9.0f, p.width - 54.0f, 42.0f};
     if (i == a->new_rank) {
-      bool on = fmodf(a->time * 4.0f, 2.0f) < 1.0f;
+      bool on = ui_blink(a->time, 2.0f);
       DrawRectangleRec(band, on ? (Color){226, 102, 91, 200}
                                 : (Color){142, 63, 56, 200});
     } else if (i % 2 == 0) {

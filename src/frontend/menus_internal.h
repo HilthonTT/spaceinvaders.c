@@ -44,9 +44,11 @@ void scores_draw(App *app);
 void help_update(App *app);
 void help_draw(App *app);
 
-/* menus_settings.c: the settings. */
+/* menus_settings.c: the settings and the accessibility screen. */
 void settings_update(App *app);
 void settings_draw(App *app);
+void access_update(App *app);
+void access_draw(App *app);
 
 /* Opens the settings screen with the Controls row selected, coming back
    from the controls screen. */

@@ -86,9 +86,10 @@ void help_draw(App *a) {
   /* Controls. */
   section("CONTROLS", col1, top);
   if (input_touch_shown()) {
-    static const char *const TOUCH[][2] = {
-        {"Move", "Hold the left side"},
-        {"Fire", "Hold the right side"},
+    bool left = a->settings.touch_left_handed;
+    const char *const TOUCH[][2] = {
+        {"Move", left ? "Hold the right side" : "Hold the left side"},
+        {"Fire", left ? "Hold the left side" : "Hold the right side"},
         {"Pause", "Tap the top corner"},
     };
     for (int i = 0; i < 3; i++) {
