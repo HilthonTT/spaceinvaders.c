@@ -5,6 +5,11 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+Play in the browser or on a phone, a second boss, diving aliens, combos and
+a daily run.
+
 ### Added
 
 - Play in the browser: `make web` builds the game with Emscripten, and the
@@ -140,5 +145,6 @@ The first version.
 - Recordings with a selected button came out slightly different each
   time, since its pointers moved with the wall clock.
 
-[Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/HilthonTT/spaceinvaders.c/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/HilthonTT/spaceinvaders.c/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/HilthonTT/spaceinvaders.c/releases/tag/v1.0.0
