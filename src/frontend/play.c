@@ -14,6 +14,10 @@ static const float GAME_OVER_DELAY = 1.4f;
    keys still going from the game do not pick something by accident. */
 static const float OVERLAY_GRACE = 0.5f;
 
+/* The countdown after a pause: how many, and seconds for each. */
+enum { COUNTDOWN_FROM = 3 };
+static const float COUNTDOWN_BEAT = 0.5f;
+
 enum { PAUSE_RESUME, PAUSE_RESTART, PAUSE_SETTINGS, PAUSE_MENU, PAUSE_COUNT };
 enum { OVER_AGAIN, OVER_SCORES, OVER_MENU, OVER_COUNT };
 
@@ -74,6 +78,12 @@ static void open_overlay(App *a, Overlay overlay) {
   a->play.overlay = overlay;
   a->play.cursor = 0;
   a->play.overlay_time = 0.0f;
+}
+
+/* Closes the pause menu and counts down to the game going on. */
+static void resume(App *a) {
+  open_overlay(a, OVERLAY_NONE);
+  a->play.countdown = (float)COUNTDOWN_FROM * COUNTDOWN_BEAT;
 }
 
 /* ---- Sound ---- */
@@ -380,7 +390,7 @@ static void pause_choose(App *a, int item) {
   assets_play(&a->assets, SFX_UI_SELECT);
   switch (item) {
   case PAUSE_RESUME:
-    open_overlay(a, OVERLAY_NONE);
+    resume(a);
     break;
   case PAUSE_RESTART:
     play_record(a);
@@ -447,7 +457,8 @@ static void update_music(App *a) {
   const Boss *b = &g->boss;
   MusicMode mode = MUSIC_OFF;
   if (b->active && g->phase != PHASE_GAME_OVER) {
-    mode = a->play.overlay == OVERLAY_PAUSE ? MUSIC_PAUSED : MUSIC_ON;
+    bool held = a->play.overlay == OVERLAY_PAUSE || a->play.countdown > 0.0f;
+    mode = held ? MUSIC_PAUSED : MUSIC_ON;
   }
   float level = b->dying > 0.0f ? 1.0f - b->dying / 1.5f : 1.0f;
   assets_update_music(&a->assets, mode, level);
@@ -469,7 +480,7 @@ void play_update(App *a) {
       pause_choose(a, ps->cursor);
     } else if (input_pressed(ACTION_BACK) || input_pressed(ACTION_PAUSE)) {
       assets_play(&a->assets, SFX_UI_BACK);
-      open_overlay(a, OVERLAY_NONE);
+      resume(a);
     }
     assets_update_hum(&a->assets, false);
     return;
@@ -508,6 +519,14 @@ void play_update(App *a) {
     if (!IsWindowFocused() && !a->autoplay && !a->fixed_seed &&
         a->game.phase != PHASE_GAME_OVER) {
       open_overlay(a, OVERLAY_PAUSE);
+      return;
+    }
+    if (ps->countdown > 0.0f) {
+      float before = ceilf(ps->countdown / COUNTDOWN_BEAT);
+      ps->countdown = fmaxf(0.0f, ps->countdown - a->dt);
+      if (ceilf(ps->countdown / COUNTDOWN_BEAT) < before) {
+        assets_play(&a->assets, SFX_UI_MOVE);
+      }
       return;
     }
     break;
@@ -733,6 +752,18 @@ static void draw_game_over(App *a) {
   }
 }
 
+/* Between the formation and the bunkers, where the wave banner goes. */
+static void draw_countdown(const PlayState *ps) {
+  if (ps->countdown <= 0.0f) {
+    return;
+  }
+  char text[16];
+  snprintf(text, sizeof(text), "%d",
+           (int)ceilf(ps->countdown / COUNTDOWN_BEAT));
+  ui_text_centered("GET READY", UI_WIDTH_F / 2.0f, 372.0f, 20, UI_WHITE);
+  ui_text_centered(text, UI_WIDTH_F / 2.0f, 402.0f, 80, UI_ACCENT);
+}
+
 void play_draw_ui(App *a) {
   render_hud(a, &a->game);
   fx_draw_ui(&a->fx);
@@ -752,6 +783,7 @@ void play_draw_ui(App *a) {
       float t = fminf(1.0f, a->game.phase_time / GAME_OVER_DELAY);
       dim(0.4f * t);
     }
+    draw_countdown(&a->play);
     break;
   }
 }

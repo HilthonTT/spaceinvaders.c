@@ -76,6 +76,9 @@ typedef struct {
   bool daily_record;
   /* Seconds the game stays frozen for, to give big hits weight. */
   float hitstop;
+  /* Seconds left of the countdown after a pause, with the game still
+     frozen. */
+  float countdown;
 } PlayState;
 
 typedef struct {

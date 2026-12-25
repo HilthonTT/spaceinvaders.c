@@ -554,6 +554,11 @@ void render_hud(const App *app, const Game *g) {
   draw_boss_bar(g);
   draw_power_timers(app, g);
 
+  if (app->play.countdown > 0.0f) {
+    /* The countdown after a pause goes where the banners do. */
+    return;
+  }
+
   float t = g->phase_time;
   switch (g->phase) {
   case PHASE_WAVE_INTRO:

@@ -102,7 +102,7 @@ Shoot every alien to clear a wave. Each kind is worth different points: darts 30
 
 **Settings > Controls** rebinds the keyboard: moving left, moving right, firing and pausing each take up to four keys. Pick a slot and press a key; `Delete` clears it, and binding a key another action uses moves it there. `Esc` always pauses, and `Enter`, `F11`, `Backspace` and `Delete` stay with the menus. The on-screen prompts show the keys you chose.
 
-Menus work with the mouse, the arrow keys and `Enter`, or a gamepad. The game pauses itself when the window loses focus.
+Menus work with the mouse, the arrow keys and `Enter`, or a gamepad. The game pauses itself when the window loses focus, and counts down from three before it goes on.
 
 Power-ups fall from shot aliens now and then, and always from the mothership:
 

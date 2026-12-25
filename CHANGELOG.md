@@ -50,6 +50,8 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
   flashing (no white flashes, steady warnings and blinking text), a
   colour-blind mode (blue and orange for green and red), outlined enemy
   shots, and the size of the touch buttons and which side fire is on.
+- A short countdown when a paused game resumes, to find the ship and the
+  keys again.
 
 ### Changed
 
