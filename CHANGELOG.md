@@ -79,6 +79,11 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - A diving alien coming back could chase a fast formation for seconds
   before it found its place, and one by the side of the screen looped off
   it and jumped back.
+- A mothership shot as it flew in or out could drop its power-up off the
+  side of the screen, out of reach.
+- A hit on the shield scored grazes for the bullets next to it.
+- A shot still in the air as the formation landed could destroy the last
+  of it, win an extra ship and carry on the game.
 
 ## [1.0.0] - 2026-12-01
 

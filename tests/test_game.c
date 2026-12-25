@@ -225,6 +225,17 @@ static void test_no_respawn_after_invasion(void) {
   EXPECT(!game_player_flying(&game));
 }
 
+/* Nor does it if that shot also destroys what landed. */
+static void test_no_respawn_after_shooting_the_invaders(void) {
+  start_playing(&game, 8);
+  game.formation.y = (float)PLAYER_Y - 4.0f * (float)CELL_HEIGHT;
+  EXPECT(run_until(&game, IDLE, EVENT_INVADED, 3.0f));
+  game_kill_all_aliens(&game);
+  game_give_power(&game, POWER_LIFE);
+  run(&game, IDLE, 2.0f);
+  EXPECT_EQ(game.phase, PHASE_GAME_OVER);
+}
+
 static void test_wave_clear_and_next_wave(void) {
   start_playing(&game, 9);
   game_kill_all_aliens(&game);
@@ -411,6 +422,28 @@ static void test_mothership_kills_are_counted(void) {
   EXPECT_EQ(game.ufos_downed, 1);
 }
 
+/* A mothership shot as it flies in drops its power-up where the ship can
+   get to it. */
+static void test_powerups_fall_within_reach(void) {
+  for (int side = 0; side < 2; side++) {
+    start_playing(&game, 17);
+    clear_bunkers(&game);
+    game.formation.fire_timer = 1e6f;
+    float x = side == 0 ? -14.0f : (float)FIELD_WIDTH + 14.0f;
+    game.ufo = (Ufo){.active = true, .x = x, .dir = 1.0f};
+    game.player_bullets[0] =
+        (Bullet){.active = true,
+                 .kind = BULLET_PLAYER,
+                 .x = side == 0 ? 4.0f : (float)FIELD_WIDTH - 4.0f,
+                 .y = (float)UFO_Y + 4.0f,
+                 .vy = -10.0f};
+    game_update(&game, IDLE, DT);
+    EXPECT(saw_event(&game, EVENT_UFO_KILLED));
+    GameInput towards = {side == 0 ? -1.0f : 1.0f, false};
+    EXPECT(run_until(&game, towards, EVENT_POWERUP_TAKEN, 6.0f));
+  }
+}
+
 static void test_same_seed_same_game(void) {
   static Game a;
   static Game b;
@@ -562,6 +595,24 @@ static void test_no_graze_when_hit(void) {
                                    .vy = 120.0f};
   EXPECT(run_until(&game, IDLE, EVENT_PLAYER_HIT, 1.0f));
   run(&game, IDLE, 0.5f);
+  EXPECT_EQ(game.grazes, 0);
+}
+
+/* A hit on the shield is not a graze of the bullets beside the one that
+   hit. */
+static void test_no_graze_from_a_shield_hit(void) {
+  start_quiet(&game, 25, 1);
+  game.player.invulnerable = 0.0f;
+  game_give_power(&game, POWER_SHIELD);
+  for (int i = 0; i < 2; i++) {
+    game.alien_bullets[i] = (Bullet){.active = true,
+                                     .kind = BULLET_PLASMA,
+                                     .x = game.player.x + 12.0f * (float)i,
+                                     .y = (float)PLAYER_Y - 10.0f,
+                                     .vy = 120.0f};
+  }
+  EXPECT(run_until(&game, IDLE, EVENT_SHIELD_HIT, 1.0f));
+  run(&game, IDLE, 1.0f);
   EXPECT_EQ(game.grazes, 0);
 }
 
@@ -975,6 +1026,7 @@ int main(void) {
   RUN_TEST(test_shield_absorbs_a_hit);
   RUN_TEST(test_invasion_ends_the_game);
   RUN_TEST(test_no_respawn_after_invasion);
+  RUN_TEST(test_no_respawn_after_shooting_the_invaders);
   RUN_TEST(test_wave_clear_and_next_wave);
   RUN_TEST(test_boss_fight);
   RUN_TEST(test_dreadnought_fight);
@@ -988,6 +1040,7 @@ int main(void) {
   RUN_TEST(test_player_stays_on_field);
   RUN_TEST(test_difficulty_sets_lives_and_waves);
   RUN_TEST(test_mothership_kills_are_counted);
+  RUN_TEST(test_powerups_fall_within_reach);
   RUN_TEST(test_same_seed_same_game);
   RUN_TEST(test_combo_multiplies_score);
   RUN_TEST(test_combo_caps);
@@ -995,6 +1048,7 @@ int main(void) {
   RUN_TEST(test_losing_a_ship_breaks_combo);
   RUN_TEST(test_graze_scores);
   RUN_TEST(test_no_graze_when_hit);
+  RUN_TEST(test_no_graze_from_a_shield_hit);
   RUN_TEST(test_point_blank_doubles);
   RUN_TEST(test_armoured_brutes);
   RUN_TEST(test_no_dives_on_wave_one);

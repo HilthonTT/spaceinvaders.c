@@ -362,6 +362,9 @@ typedef struct {
   int wave_ships_lost;
   /* The bonus for the last wave cleared. */
   WaveResult result;
+  /* Whether the formation reached the ground, which ends the game even if
+     what landed is then shot. */
+  bool invaded;
 } Game;
 
 /* Starts a new game at wave start_wave (1 for a normal game). */

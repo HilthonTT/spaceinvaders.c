@@ -94,6 +94,7 @@ void player_hit(Game *g) {
 }
 
 void player_invaded(Game *g) {
+  g->invaded = true;
   g->player.lives = 0;
   g->player.dead_timer = RESPAWN_TIME;
   game_emit(g, EVENT_INVADED, g->player.x, (float)PLAYER_Y + 8.0f, 0);
@@ -114,7 +115,7 @@ void player_update(Game *g, GameInput in, float dt) {
       p->dead_timer = 0.0f;
       /* A ship won after the formation landed, from a shot still in the
          air, cannot fly out under it. */
-      if (p->lives <= 0 || game_formation_landed(g)) {
+      if (p->lives <= 0 || g->invaded) {
         g->phase = PHASE_GAME_OVER;
         g->phase_time = 0.0f;
         game_emit(g, EVENT_GAME_OVER, p->x, (float)PLAYER_Y, g->score);
@@ -141,6 +142,9 @@ void player_update(Game *g, GameInput in, float dt) {
 /* ---- Power-ups ---- */
 
 void powerups_drop(Game *g, float x, float y, PowerKind kind) {
+  /* Where the ship can reach it, even from a mothership shot as it flew in
+     or out at the side. */
+  x = fmaxf(PLAYER_MARGIN, fminf((float)FIELD_WIDTH - PLAYER_MARGIN, x));
   for (int i = 0; i < POWERUPS_MAX; i++) {
     if (!g->powerups[i].active) {
       g->powerups[i] = (Powerup){true, kind, x, y, 0.0f};
@@ -295,16 +299,16 @@ void bullets_update_alien(Game *g, float dt) {
     }
 
     /* A bullet that comes close and passes by is a graze. Ships still
-       blinking after a respawn cannot farm them. */
+       blinking after a respawn or a hit on the shield cannot farm them. */
     Box near = {player.x - 7.0f, player.y - 6.0f, player.w + 14.0f,
                 player.h + 10.0f};
-    bool close = game_player_flying(g) && g->player.invulnerable <= 0.0f &&
-                 box_overlap(box, near);
-    if (close && b->graze == 0) {
+    bool close = box_overlap(box, near);
+    bool at_risk = game_player_flying(g) && g->player.invulnerable <= 0.0f;
+    if (close && at_risk && b->graze == 0) {
       b->graze = 1;
     } else if (!close && b->graze == 1) {
       b->graze = 2;
-      if (game_player_flying(g)) {
+      if (at_risk) {
         int points = GRAZE_POINTS * game_multiplier(g);
         g->grazes++;
         game_add_score(g, points);
