@@ -73,6 +73,12 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - The Hive Queen stalled for a moment whenever her bob lifted her above
   where she flies in to, so her weave stuttered and the autopilot aimed
   wrong.
+- The formation forgot about aliens out diving when it turned at an edge,
+  so one could come back to a place off the screen, where it could not be
+  shot and sent the formation down a row on every step.
+- A diving alien coming back could chase a fast formation for seconds
+  before it found its place, and one by the side of the screen looped off
+  it and jumped back.
 
 ## [1.0.0] - 2026-12-01
 

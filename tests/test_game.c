@@ -658,6 +658,92 @@ static void test_aliens_dive_and_return(void) {
   EXPECT_EQ(game.aliens[r][c].state, ALIEN_ALIVE);
 }
 
+/* Leaves only the aliens in the top corners, the right one coming back from
+   a dive, and the formation marching right. */
+static Alien *only_a_returning_diver(Game *g, uint32_t seed) {
+  start_quiet(g, seed, 1);
+  for (int r = 0; r < FORMATION_ROWS; r++) {
+    for (int c = 0; c < FORMATION_COLUMNS; c++) {
+      if (r > 0 || (c > 0 && c < FORMATION_COLUMNS - 1)) {
+        g->aliens[r][c].state = ALIEN_EMPTY;
+      }
+    }
+  }
+  g->formation.alive = 2;
+  g->formation.step_timer = 0.0f;
+  Alien *a = &g->aliens[0][FORMATION_COLUMNS - 1];
+  a->state = ALIEN_DIVING;
+  a->stage = DIVE_RETURN;
+  a->x = game_cell_x(g, FORMATION_COLUMNS - 1);
+  a->y = -12.0f;
+  return a;
+}
+
+/* The formation turns before the place of an alien out diving leaves the
+   screen, rather than stranding it there when it comes back. */
+static void test_formation_keeps_room_for_divers(void) {
+  Alien *a = only_a_returning_diver(&game, 40);
+  a->stage = DIVE_ATTACK;
+  a->shots = 1;
+  float y = game.formation.y;
+  for (int i = 0; i < frames(3.0f); i++) {
+    /* Held in its dive. */
+    a->y = 100.0f;
+    a->vy = 0.0f;
+    game_update(&game, IDLE, DT);
+    EXPECT(game_cell_x(&game, 0) > 0.0f);
+    EXPECT(game_cell_x(&game, FORMATION_COLUMNS - 1) < (float)FIELD_WIDTH);
+  }
+  EXPECT(game.formation.y > y);
+}
+
+/* A formation that is past an edge drops once, then marches back. */
+static void test_formation_drops_once_at_an_edge(void) {
+  start_quiet(&game, 41, 1);
+  game.formation.x = (float)FIELD_WIDTH - 10.5f * (float)CELL_WIDTH;
+  float y = game.formation.y;
+  int steps = game.formation.steps;
+  while (game.formation.steps < steps + 5) {
+    game.formation.step_timer = 0.0f;
+    game_update(&game, IDLE, 1.0f / 120.0f);
+  }
+  EXPECT_EQ(game.formation.dir, -1);
+  EXPECT(game.formation.y - y < 10.0f);
+}
+
+/* A diver finds its place again however fast the formation marches. */
+static void test_diver_catches_a_fast_formation(void) {
+  Alien *a = only_a_returning_diver(&game, 42);
+  run(&game, IDLE, 2.0f);
+  EXPECT_EQ(a->state, ALIEN_ALIVE);
+}
+
+/* An alien by the side of the screen loops inwards, not off it. */
+static void test_dive_loop_stays_on_screen(void) {
+  for (int side = 0; side < 2; side++) {
+    int c = side == 0 ? 0 : FORMATION_COLUMNS - 1;
+    start_quiet(&game, 43, 2);
+    game.formation.x =
+        side == 0
+            ? 2.0f
+            : (float)(FIELD_WIDTH - FORMATION_COLUMNS * CELL_WIDTH) - 2.0f;
+    Alien *a = &game.aliens[0][c];
+    a->state = ALIEN_DIVING;
+    a->stage = DIVE_LOOP;
+    a->dive_time = 0.0f;
+    a->start_x = game_cell_x(&game, c);
+    a->start_y = game_cell_y(&game, 0);
+    a->x = a->start_x;
+    a->y = a->start_y;
+    for (int i = 0; i < frames(1.0f); i++) {
+      float x = a->x;
+      game_update(&game, IDLE, DT);
+      EXPECT(a->x >= 8.0f && a->x <= (float)FIELD_WIDTH - 8.0f);
+      EXPECT(fabsf(a->x - x) < 4.0f);
+    }
+  }
+}
+
 static void test_shooting_a_diver_doubles(void) {
   game_init(&game, 30, 2, DIFFICULTY_NORMAL);
   run(&game, IDLE, game_phase_length(PHASE_WAVE_INTRO) + 0.1f);
@@ -913,6 +999,10 @@ int main(void) {
   RUN_TEST(test_armoured_brutes);
   RUN_TEST(test_no_dives_on_wave_one);
   RUN_TEST(test_aliens_dive_and_return);
+  RUN_TEST(test_formation_keeps_room_for_divers);
+  RUN_TEST(test_formation_drops_once_at_an_edge);
+  RUN_TEST(test_diver_catches_a_fast_formation);
+  RUN_TEST(test_dive_loop_stays_on_screen);
   RUN_TEST(test_shooting_a_diver_doubles);
   RUN_TEST(test_diver_crashes_into_ship);
   RUN_TEST(test_last_alien_is_announced);

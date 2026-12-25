@@ -19,6 +19,8 @@ static const float DROP_CHANCE = 0.05f;
 /* Diving aliens. */
 static const float DIVE_LOOP_TIME = 0.6f;
 static const float DIVE_LOOP_RADIUS = 10.0f;
+/* How close to the sides a diving alien's centre goes. */
+static const float DIVE_MARGIN = 8.0f;
 static const float DIVE_SPEED = 105.0f;
 static const float DIVE_ACCEL = 220.0f;
 static const float DIVE_STEER = 70.0f;
@@ -167,21 +169,27 @@ void aliens_animate(Game *g, float dt) {
   }
 }
 
-/* Leftmost and rightmost edges of the living aliens. */
+/* Leftmost and rightmost edges of the formation, keeping room for the
+   aliens out diving: without it the formation could march on until their
+   places were off the screen. Returns false if none are in formation. */
 static bool formation_extent(const Game *g, float *left, float *right) {
   bool any = false;
+  bool in_formation = false;
   for (int r = 0; r < FORMATION_ROWS; r++) {
     for (int c = 0; c < FORMATION_COLUMNS; c++) {
-      if (g->aliens[r][c].state != ALIEN_ALIVE) {
+      AlienState s = g->aliens[r][c].state;
+      if (s != ALIEN_ALIVE && s != ALIEN_DIVING) {
         continue;
       }
-      Box b = game_alien_box(g, r, c);
-      *left = any ? fminf(*left, b.x) : b.x;
-      *right = any ? fmaxf(*right, b.x + b.w) : b.x + b.w;
+      float w = game_alien_box(g, r, c).w;
+      float x = game_cell_x(g, c) - w / 2;
+      *left = any ? fminf(*left, x) : x;
+      *right = any ? fmaxf(*right, x + w) : x + w;
       any = true;
+      in_formation = in_formation || s == ALIEN_ALIVE;
     }
   }
-  return any;
+  return in_formation;
 }
 
 void aliens_march(Game *g, float dt) {
@@ -208,8 +216,10 @@ void aliens_march(Game *g, float dt) {
   }
 
   float dx = MARCH_STEP_X * (float)f->dir;
-  if (left + dx < FIELD_MARGIN ||
-      right + dx > (float)FIELD_WIDTH - FIELD_MARGIN) {
+  /* Only the edge it is marching towards turns it. */
+  bool at_edge = f->dir > 0 ? right + dx > (float)FIELD_WIDTH - FIELD_MARGIN
+                            : left + dx < FIELD_MARGIN;
+  if (at_edge) {
     f->y += MARCH_DROP_Y;
     f->dir = -f->dir;
   } else {
@@ -393,8 +403,13 @@ static void update_diver(Game *g, int r, int c, float dt) {
   a->dive_time += dt;
   switch (a->stage) {
   case DIVE_LOOP: {
-    /* Half a circle up and away from the middle of the screen. */
+    /* Half a circle up and away from the middle of the screen, or towards
+       it where that would leave the screen. */
     float side = a->start_x < (float)FIELD_WIDTH / 2 ? -1.0f : 1.0f;
+    float end = a->start_x + side * 2.0f * DIVE_LOOP_RADIUS;
+    if (end < DIVE_MARGIN || end > (float)FIELD_WIDTH - DIVE_MARGIN) {
+      side = -side;
+    }
     float t = fminf(1.0f, a->dive_time / DIVE_LOOP_TIME);
     float angle = t * 3.14159265f;
     a->x = a->start_x + side * DIVE_LOOP_RADIUS * (1.0f - cosf(angle));
@@ -419,7 +434,7 @@ static void update_diver(Game *g, int r, int c, float dt) {
     }
     a->x += a->vx * dt;
     a->y += a->vy * dt;
-    a->x = fmaxf(8.0f, fminf((float)FIELD_WIDTH - 8.0f, a->x));
+    a->x = fmaxf(DIVE_MARGIN, fminf((float)FIELD_WIDTH - DIVE_MARGIN, a->x));
     if (a->shots < g->info.dive_shots &&
         a->y >= DIVE_FIRE_Y + DIVE_FIRE_GAP * (float)a->shots) {
       dive_fire(g, a);
@@ -443,17 +458,12 @@ static void update_diver(Game *g, int r, int c, float dt) {
     break;
   }
   case DIVE_RETURN: {
-    float tx = game_cell_x(g, c);
-    float ty = game_cell_y(g, r);
-    float dx = tx - a->x;
-    float dy = ty - a->y;
-    float d = sqrtf(dx * dx + dy * dy);
-    float move = DIVE_RETURN_SPEED * dt;
-    if (d <= move) {
+    /* Straight down over its place, marching along with it: a thinned out
+       formation is faster than a diver, which could never catch it up. */
+    a->x = game_cell_x(g, c);
+    a->y += DIVE_RETURN_SPEED * dt;
+    if (a->y >= game_cell_y(g, r)) {
       a->state = ALIEN_ALIVE;
-    } else {
-      a->x += dx / d * move;
-      a->y += dy / d * move;
     }
     break;
   }
