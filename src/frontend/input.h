@@ -44,6 +44,10 @@ void input_update(float dt);
    Directions repeat while held, for menus. */
 bool input_pressed(Action action);
 
+/* Whether Enter was pressed this frame, other than as Alt+Enter, which
+   toggles fullscreen. */
+bool input_enter_pressed(void);
+
 /* Whether button was pressed this frame on the gamepad in use. */
 bool input_pad_pressed(int button);
 

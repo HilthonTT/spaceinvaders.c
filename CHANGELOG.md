@@ -84,6 +84,10 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
 - A hit on the shield scored grazes for the bullets next to it.
 - A shot still in the air as the formation landed could destroy the last
   of it, win an extra ship and carry on the game.
+- A fire or move key still held as the game ended filled in the high score
+  initials.
+- Alt+Enter also pressed the selected menu button as it toggled
+  fullscreen.
 
 ## [1.0.0] - 2026-12-01
 

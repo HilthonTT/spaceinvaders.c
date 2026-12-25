@@ -338,6 +338,11 @@ void input_update(float dt) {
       typed = (char)c;
     }
   }
+  /* A key held down goes on sending text, so without a new key press it is
+     a repeat: a fire key held as the game ends is not an initial. */
+  if (key_pressed == 0) {
+    typed = 0;
+  }
   /* Key presses without text, as from scripted input, still type. Text
      comes first since it follows the keyboard layout. */
   if (typed == 0) {
@@ -354,6 +359,12 @@ void input_update(float dt) {
   }
 }
 
+bool input_enter_pressed(void) {
+  /* With Alt, Enter toggles fullscreen and nothing else. */
+  return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) &&
+         !IsKeyDown(KEY_LEFT_ALT) && !IsKeyDown(KEY_RIGHT_ALT);
+}
+
 bool input_pressed(Action action) {
   int pad = gamepad();
   switch (action) {
@@ -366,8 +377,7 @@ bool input_pressed(Action action) {
   case ACTION_RIGHT:
     return key_pressed_any(RIGHT_KEYS, COUNT(RIGHT_KEYS)) || repeat_fired[3];
   case ACTION_CONFIRM:
-    return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-            IsKeyPressed(KEY_SPACE)) ||
+    return input_enter_pressed() || IsKeyPressed(KEY_SPACE) ||
            (pad >= 0 &&
             IsGamepadButtonPressed(pad, GAMEPAD_BUTTON_RIGHT_FACE_DOWN));
   case ACTION_BACK:

@@ -10,8 +10,8 @@
 
 /* Seconds after the game ends before the summary opens. */
 static const float GAME_OVER_DELAY = 1.4f;
-/* Seconds an overlay ignores Confirm for, so a held fire button does not
-   pick something by accident. */
+/* Seconds an overlay ignores Confirm for, and the initials every key, so
+   keys still going from the game do not pick something by accident. */
 static const float OVERLAY_GRACE = 0.5f;
 
 enum { PAUSE_RESUME, PAUSE_RESTART, PAUSE_SETTINGS, PAUSE_MENU, PAUSE_COUNT };
@@ -325,6 +325,9 @@ static void step_letter(App *a, int step) {
 static void update_name(App *a) {
   PlayState *ps = &a->play;
   char *c = &ps->name[ps->name_pos];
+  if (ps->overlay_time <= OVERLAY_GRACE) {
+    return;
+  }
 
   char typed = input_typed();
   if (typed != 0) {
@@ -351,9 +354,8 @@ static void update_name(App *a) {
       ps->name_pos++;
       assets_play(&a->assets, SFX_UI_MOVE);
     }
-  } else if (ps->overlay_time > OVERLAY_GRACE &&
-             (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-              input_pad_pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN))) {
+  } else if (input_enter_pressed() ||
+             input_pad_pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) {
     if (ps->name_pos < HIGHSCORE_NAME_LEN - 1) {
       ps->name_pos++;
       assets_play(&a->assets, SFX_UI_MOVE);
