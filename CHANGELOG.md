@@ -60,7 +60,8 @@ tags on the [releases page](https://github.com/HilthonTT/spaceinvaders.c/release
   playfield, and the menus into a file for each screen.
 - The March beat setting is now Beat & music, as it sets the boss music
   too.
-- The stats count bosses beaten rather than Hive Queens.
+- The stats count bosses beaten rather than Hive Queens, and show the best
+  combo.
 - Shots fired with nothing to hit, while a wave warps in or a boss arrives
   or goes up, no longer break the combo or count against accuracy.
 

@@ -486,7 +486,7 @@ static bool parse_args(int argc, char **argv, Options *o) {
      touch                              show the touch controls
      gameover                           end the game now
      newscore NAME SCORE WAVE           add a high score and highlight it
-     stats GAMES BEST SCORE ALIENS UFOS BOSSES SHOTS HITS SECONDS
+     stats GAMES BEST SCORE ALIENS UFOS BOSSES SHOTS HITS SECONDS COMBO
                                         set the lasting stats */
 static bool capture_command(const char *command, const char *args) {
   if (strcmp(command, "screen") == 0) {
@@ -561,10 +561,10 @@ static bool capture_command(const char *command, const char *args) {
   }
   if (strcmp(command, "stats") == 0) {
     Stats *st = &app.stats;
-    return sscanf(args, "%d %d %d %d %d %d %d %d %d", &st->games,
+    return sscanf(args, "%d %d %d %d %d %d %d %d %d %d", &st->games,
                   &st->best_wave, &st->total_score, &st->aliens,
                   &st->motherships, &st->bosses, &st->shots, &st->hits,
-                  &st->seconds) == 9;
+                  &st->seconds, &st->best_combo) == 10;
   }
   return false;
 }

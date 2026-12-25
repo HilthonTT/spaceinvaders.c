@@ -27,7 +27,7 @@ newscore HAN 4650 5
 wait 6
 shot docs/high_scores.png
 wait 1
-stats 42 12 186450 2875 31 2 6120 3890 13020
+stats 42 12 186450 2875 31 2 6120 3890 13020 47
 key right
 wait 6
 shot docs/stats.png

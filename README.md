@@ -16,7 +16,7 @@
 - Bunkers that erode pixel by pixel, from your shots, theirs, and aliens marching through them.
 - Power-ups: rapid fire, spread shot, a shield and extra ships.
 - Three difficulties. Easy gives you four ships and slower, sparser fire; hard gives you two and a faster, angrier hive.
-- A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, bosses, accuracy and time played.
+- A top-ten high score table with arcade-style initials, and lasting stats across every game you play: games, best wave, aliens, motherships, bosses, accuracy, best combo and time played.
 - Menus with mouse, keyboard or gamepad, and on-screen button prompts that switch between keyboard and gamepad.
 - Settings for difficulty, sound and beat and music volume, scanlines and fullscreen, and keys you can rebind.
 - Accessibility settings: screen shake, reduced flashing, a colour-blind palette, outlined enemy shots, and the size and side of the touch buttons.

@@ -8,6 +8,8 @@
 
 /* The top ten, and the lasting stats on a second page. */
 
+enum { STAT_ROWS = 9 };
+
 static const Rectangle SCORES_PANEL = {UI_WIDTH_F / 2.0f - 300.0f, 40.0f,
                                        600.0f, 640.0f};
 
@@ -63,7 +65,7 @@ static void draw_stats_page(App *a) {
   Rectangle p = SCORES_PANEL;
   ui_header_panel(&a->assets, p, "YOUR STATS");
 
-  char values[8][32];
+  char values[STAT_ROWS][32];
   snprintf(values[0], sizeof(values[0]), "%d", st->games);
   snprintf(values[1], sizeof(values[1]), "%d", st->best_wave);
   snprintf(values[2], sizeof(values[2]), "%d", st->total_score);
@@ -72,19 +74,21 @@ static void draw_stats_page(App *a) {
   snprintf(values[5], sizeof(values[5]), "%d", st->bosses);
   /* As hits out of shots: the font's percent sign reads badly. */
   snprintf(values[6], sizeof(values[6]), "%d / %d", st->hits, st->shots);
-  format_duration(values[7], sizeof(values[7]), st->seconds);
-  static const char *const LABELS[8] = {
-      "Games played",       "Best wave",     "Total score",  "Aliens destroyed",
-      "Motherships downed", "Bosses beaten", "Hits / shots", "Time played",
+  snprintf(values[7], sizeof(values[7]), "%d", st->best_combo);
+  format_duration(values[8], sizeof(values[8]), st->seconds);
+  static const char *const LABELS[STAT_ROWS] = {
+      "Games played",     "Best wave",          "Total score",
+      "Aliens destroyed", "Motherships downed", "Bosses beaten",
+      "Hits / shots",     "Best combo",         "Time played",
   };
 
   float left = p.x + 54.0f;
   float right = p.x + p.width - 54.0f;
-  for (int i = 0; i < 8; i++) {
-    float row = p.y + 74.0f + (float)i * 54.0f;
+  for (int i = 0; i < STAT_ROWS; i++) {
+    float row = p.y + 72.0f + (float)i * 48.0f;
     if (i % 2 == 0) {
       DrawRectangleRec(
-          (Rectangle){p.x + 27.0f, row - 11.0f, p.width - 54.0f, 50.0f},
+          (Rectangle){p.x + 27.0f, row - 9.0f, p.width - 54.0f, 45.0f},
           (Color){255, 255, 255, 14});
     }
     ui_text(LABELS[i], left, row, 30, UI_INK_DIM);
