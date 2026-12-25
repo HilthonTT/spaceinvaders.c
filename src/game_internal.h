@@ -20,8 +20,13 @@ void game_add_score(Game *game, int points);
 /* A shot of the player's hit something worth points: the combo grows. */
 void game_count_hit(Game *game, Bullet *bullet);
 
+/* Whether there is anything for the player to shoot at: a wave in play with
+   an alien, the mothership or a boss that can be hit. */
+bool game_has_target(const Game *game);
+
 /* A shot of the player's was lost without hitting anything. The combo
-   breaks if it was the last of a volley that hit nothing. */
+   breaks if it was the last of a volley that hit nothing, unless there was
+   nothing to hit. */
 void game_count_miss(Game *game, Bullet *bullet);
 
 /* Ends the combo, saying so if it had a multiplier. */

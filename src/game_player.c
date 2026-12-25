@@ -49,6 +49,7 @@ static void fire_player(Game *g) {
   }
 
   static const float SPREAD_VX[] = {-70.0f, 0.0f, 70.0f};
+  bool warm_up = !game_has_target(g);
   g->volleys++;
   for (int i = 0; i < shots; i++) {
     Bullet *b = free_bullet(g->player_bullets, PLAYER_BULLETS_MAX);
@@ -63,9 +64,12 @@ static void fire_player(Game *g) {
         .vx = spread ? SPREAD_VX[i] : 0.0f,
         .vy = -PLAYER_BULLET_SPEED,
         .volley = g->volleys,
+        .warm_up = warm_up,
     };
-    g->shots++;
-    g->wave_shots++;
+    if (!warm_up) {
+      g->shots++;
+      g->wave_shots++;
+    }
   }
   p->cooldown = p->rapid > 0.0f ? RAPID_COOLDOWN : FIRE_COOLDOWN;
   game_emit(g, EVENT_PLAYER_SHOOT, p->x, (float)PLAYER_Y, shots);

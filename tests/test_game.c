@@ -551,6 +551,42 @@ static void test_spread_volley_keeps_combo(void) {
   EXPECT_EQ(game.combo, 0);
 }
 
+/* Shots fired with nothing to hit, while a wave warps in or a boss arrives
+   or goes up, cost neither the combo nor accuracy. */
+static void test_warm_up_shots_do_not_count(void) {
+  GameInput fire = {0.0f, true};
+  for (int wave = 1; wave <= BOSS_EVERY; wave += BOSS_EVERY - 1) {
+    game_init(&game, 24, wave, DIFFICULTY_NORMAL);
+    clear_bunkers(&game);
+    game.player.x = 12.0f;
+    game.combo = COMBO_STEP;
+    run(&game, fire, game_phase_length(game.phase) - 0.1f);
+    EXPECT(game.volleys > 0);
+    EXPECT_EQ(game.shots, 0);
+    EXPECT_EQ(game.combo, COMBO_STEP);
+    run(&game, IDLE, 1.0f);
+    EXPECT_EQ(game.combo, COMBO_STEP);
+  }
+
+  /* The shots in the air as a boss is beaten. */
+  run(&game, IDLE, 4.0f);
+  EXPECT(game.boss.arrived);
+  game.player.invulnerable = 1e6f;
+  game.boss.dying = 0.001f;
+  miss(&game, 20.0f, 1000);
+  game_update(&game, IDLE, DT);
+  EXPECT_EQ(game.combo, COMBO_STEP);
+
+  /* One that does hit counts as a shot and a hit. */
+  start_quiet(&game, 24, 1);
+  shoot_at(&game, 0, 0, 1000);
+  game.player_bullets[0].warm_up = true;
+  game_update(&game, IDLE, DT);
+  EXPECT_EQ(game.hits, 1);
+  EXPECT_EQ(game.shots, 1);
+  EXPECT_EQ(game.combo, 1);
+}
+
 static void test_losing_a_ship_breaks_combo(void) {
   start_quiet(&game, 23, 1);
   game.combo = 20;
@@ -1045,6 +1081,7 @@ int main(void) {
   RUN_TEST(test_combo_multiplies_score);
   RUN_TEST(test_combo_caps);
   RUN_TEST(test_spread_volley_keeps_combo);
+  RUN_TEST(test_warm_up_shots_do_not_count);
   RUN_TEST(test_losing_a_ship_breaks_combo);
   RUN_TEST(test_graze_scores);
   RUN_TEST(test_no_graze_when_hit);

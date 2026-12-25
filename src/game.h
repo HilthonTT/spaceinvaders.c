@@ -150,6 +150,9 @@ typedef struct {
      only when none of a volley hits. */
   int volley;
   bool volley_hit;
+  /* Fired with nothing to shoot at, such as while a wave warps in: it only
+     counts, for accuracy and the combo, if it hits. */
+  bool warm_up;
   /* For alien bullets: 1 while close to the ship, 2 once counted as a
      graze. */
   int graze;

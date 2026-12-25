@@ -56,6 +56,10 @@ void game_break_combo(Game *g, float x, float y) {
 
 /* A shot of the player's hit something worth points. */
 void game_count_hit(Game *g, Bullet *b) {
+  if (b->warm_up) {
+    g->shots++;
+    g->wave_shots++;
+  }
   g->hits++;
   g->wave_hits++;
   int before = game_multiplier(g);
@@ -76,11 +80,17 @@ void game_count_hit(Game *g, Bullet *b) {
   }
 }
 
+bool game_has_target(const Game *g) {
+  return g->phase == PHASE_PLAYING &&
+         (g->formation.alive > 0 || ufo_hittable(g) || boss_hittable(g));
+}
+
 /* A shot of the player's was lost without hitting anything. The combo
-   breaks if it was the last of a volley that hit nothing. */
+   breaks if it was the last of a volley that hit nothing, unless there was
+   nothing to hit. */
 void game_count_miss(Game *g, Bullet *b) {
   b->active = false;
-  if (b->volley_hit) {
+  if (b->volley_hit || b->warm_up || !game_has_target(g)) {
     return;
   }
   for (int i = 0; i < PLAYER_BULLETS_MAX; i++) {
